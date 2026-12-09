@@ -2,9 +2,10 @@
 
 from typing import Any
 
-from app.models import MatchCandidate, MatchesResponse
+from app import flow, notify
+from app.models import MatchCandidate, MatchCase, MatchesResponse
 from app.rerank import blend, confirmed_contradictions, rerank, safe_view
-from app.scoring import score
+from app.scoring import score, veto
 from app.search import top_matches
 from app.storage import Storage
 from app.supervisor import decide, status_for
@@ -40,6 +41,36 @@ def _public_candidate(row: dict[str, Any], **fields: Any) -> MatchCandidate:
     )
 
 
+def _merged_state(old: dict[str, Any] | None, fresh: str) -> str:
+    """Stored state never moves backwards: a matched pair stays matched even if a recompute scores lower."""
+    return "matched" if old and old["state"] == "matched" else fresh
+
+
+def persist(storage: Storage, item: dict[str, Any], kept: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Upsert kept candidates into lf_matches; returns every stored match keyed by the other item's id.
+    Closed matches (verified, returned, rejected) are never rewritten. Notifies once per new matched pair."""
+    me, other = (
+        ("lost_item_id", "found_item_id") if item["kind"] == "lost" else ("found_item_id", "lost_item_id")
+    )
+    stored = {str(m[other]): m for m in storage.list_item_matches(str(item["id"]))}
+    for s in kept:
+        other_id = str(s["row"]["id"])
+        old = stored.get(other_id)
+        if old and old["state"] not in flow.OPEN_MATCH:
+            continue
+        state = _merged_state(old, status_for(s["points"]))
+        row = {me: str(item["id"]), other: other_id, "score": s["points"], "state": state,
+               "reasons": {"reasons": s["reasons"], "breakdown": s["breakdown"]}}  # fmt: skip
+        stored[other_id] = storage.upsert_match(row)
+        for side in (item, s["row"]):
+            if side["status"] == "reported":
+                storage.set_item_status(str(side["id"]), "matched")
+                side["status"] = "matched"
+        if state == "matched" and not (old and old["state"] == "matched"):
+            notify.notify_both(storage, stored[other_id], notify.MATCH_FOUND)
+    return stored
+
+
 def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
     if not item.get("embedding"):
         decision = decide([])
@@ -61,7 +92,7 @@ def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
         ranking = (rankings or {}).get(str(row["id"]))
         diffs = ranking.distinguishing_differences if ranking else []
         contradictions = confirmed_contradictions(diffs, item, row)
-        points = blend(breakdown.deterministic, ranking, contradictions)
+        points = blend(breakdown.deterministic, ranking, contradictions, veto(item, row))
         scored.append(
             {
                 "row": row,
@@ -81,6 +112,7 @@ def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
     for s in kept:  # PII candidates must not shape the public twin question
         if (s["row"].get("attributes") or {}).get("contains_pii"):
             s["attributes"] = {}
+    stored = persist(storage, item, kept)
     decision = decide(kept, checked=rankings is not None)
     note = FALLBACK_NOTE if rows and rankings is None else decision.note
     candidates = [
@@ -91,8 +123,14 @@ def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
             breakdown=s["breakdown"],
             reasons=s["reasons"],
             distinguishing_differences=s["differences"],
+            match_id=stored[str(s["row"]["id"])]["id"],
+            state=stored[str(s["row"]["id"])]["state"],
         )
         for s in kept
+    ]
+    cases = [
+        MatchCase(match_id=m["id"], other_item_id=other_id, score=m["score"], state=m["state"])
+        for other_id, m in stored.items()
     ]
     return MatchesResponse(
         item_id=item["id"],
@@ -100,4 +138,5 @@ def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
         note=note,
         reranked=rankings is not None,
         candidates=candidates,
+        cases=cases,
     )

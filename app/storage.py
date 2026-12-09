@@ -13,8 +13,17 @@ PUBLIC_COLUMNS = (
 )
 
 EMBED_SOURCE_COLUMNS = "id,title,description,category,attributes,image_mime,image_b64"
-CANDIDATE_COLUMNS = "id,kind,title,description,category,attributes,location_text,event_time,lat,lng,embedding"
+CANDIDATE_COLUMNS = (
+    "id,kind,status,title,description,category,attributes,location_text,"
+    "event_time,lat,lng,embedding,image_mime"
+)
 OWNER_COLUMNS = CANDIDATE_COLUMNS + ",manage_token_hash"
+# server-side only: for token checks, verification and handoff. Never returned to a client as is.
+PARTY_COLUMNS = (
+    "id,kind,status,title,description,category,attributes,location_text,hidden_details,contact_email,"
+    "manage_token_hash"
+)
+MATCH_COLUMNS = "id,lost_item_id,found_item_id,score,state"
 
 
 def _now() -> str:
@@ -100,3 +109,70 @@ class Storage:
             .execute()
         )
         return res.data[0] if res.data else None
+
+    def get_party(self, item_id: str) -> dict[str, Any] | None:
+        res = (
+            self._db.table("lf_items")
+            .select(PARTY_COLUMNS)
+            .eq("id", item_id)
+            .gt("expires_at", _now())
+            .limit(1)
+            .execute()
+        )
+        return res.data[0] if res.data else None
+
+    def set_item_status(self, item_id: str, status: str) -> None:
+        self._db.table("lf_items").update({"status": status}).eq("id", item_id).execute()
+
+    def list_item_matches(self, item_id: str) -> list[dict[str, Any]]:
+        """Every stored match where the item is either side. `item_id` is a validated UUID."""
+        res = (
+            self._db.table("lf_matches")
+            .select(MATCH_COLUMNS)
+            .or_(f"lost_item_id.eq.{item_id},found_item_id.eq.{item_id}")
+            .execute()
+        )
+        return res.data
+
+    def upsert_match(self, row: dict[str, Any]) -> dict[str, Any]:
+        res = self._db.table("lf_matches").upsert(row, on_conflict="lost_item_id,found_item_id").execute()
+        return {k: res.data[0][k] for k in MATCH_COLUMNS.split(",")}
+
+    def get_match(self, match_id: str) -> dict[str, Any] | None:
+        res = self._db.table("lf_matches").select(MATCH_COLUMNS).eq("id", match_id).limit(1).execute()
+        return res.data[0] if res.data else None
+
+    def set_match_state(self, match_id: str, state: str) -> None:
+        self._db.table("lf_matches").update({"state": state}).eq("id", match_id).execute()
+
+    def list_attempts(self, match_id: str) -> list[dict[str, Any]]:
+        """Oldest first. Rows hold questions WITH expected answers: server-side only."""
+        res = (
+            self._db.table("lf_verification_attempts")
+            .select("id,questions,answers,passed,attempt_no")
+            .eq("match_id", match_id)
+            .order("attempt_no")
+            .execute()
+        )
+        return res.data
+
+    def insert_attempt(self, row: dict[str, Any]) -> str:
+        res = self._db.table("lf_verification_attempts").insert(row).execute()
+        return res.data[0]["id"]
+
+    def update_attempt(self, attempt_id: str, fields: dict[str, Any]) -> None:
+        self._db.table("lf_verification_attempts").update(fields).eq("id", attempt_id).execute()
+
+    def add_notification(self, item_id: str, message: str) -> None:
+        self._db.table("lf_notifications").insert({"item_id": item_id, "message": message}).execute()
+
+    def list_notifications(self, item_id: str) -> list[dict[str, Any]]:
+        res = (
+            self._db.table("lf_notifications")
+            .select("message,read,created_at")
+            .eq("item_id", item_id)
+            .order("created_at", desc=True)
+            .limit(50)
+            .execute()
+        )
+        return res.data

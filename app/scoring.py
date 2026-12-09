@@ -7,8 +7,10 @@ from typing import Any
 from pydantic import BaseModel
 
 WEIGHTS = {"embedding": 0.50, "location": 0.20, "time": 0.15, "category": 0.15}
-# shortcut: floor tuned on the 12 seed items (unrelated pairs had cosine 0.74-0.87); retune on a labelled set
-SIM_FLOOR = 0.75
+# Cosine -> 0..1, linear between (low, high), clamped. Text-vs-photo embeddings sit lower than photo-vs-photo.
+# shortcut: starting guesses tuned by eye on the 12 seed items; retune on a labelled set
+PHOTO_RANGE = (0.55, 0.90)  # both items have a photo
+TEXT_RANGE = (0.45, 0.80)  # at least one side has no photo (neither-photo pairs untested)
 LOCATION_SCALE_KM = 2.0  # campus scale: 0 km scores 1.0, 2 km or more scores 0
 MAX_GAP_DAYS = 14
 MAX_DISTANCE_KM = 25.0
@@ -63,8 +65,13 @@ def _clip(x: float) -> float:
     return max(0.0, min(1.0, x))
 
 
-def embedding_score(similarity: float) -> float:
-    return _clip((similarity - SIM_FLOOR) / (1 - SIM_FLOOR))
+def embedding_score(similarity: float, both_photos: bool) -> float:
+    low, high = PHOTO_RANGE if both_photos else TEXT_RANGE
+    return _clip((similarity - low) / (high - low))
+
+
+def _has_photo(row: dict[str, Any]) -> bool:
+    return bool(row.get("image_mime"))
 
 
 def location_score(a: dict[str, Any], b: dict[str, Any]) -> float:
@@ -84,7 +91,7 @@ def category_score(a: str | None, b: str | None) -> float:
 
 def score(a: dict[str, Any], b: dict[str, Any], similarity: float) -> Breakdown:
     parts = {
-        "embedding": embedding_score(similarity),
+        "embedding": embedding_score(similarity, _has_photo(a) and _has_photo(b)),
         "location": location_score(a, b),
         "time": time_score(a, b),
         "category": category_score(a.get("category"), b.get("category")),

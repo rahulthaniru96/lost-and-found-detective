@@ -37,6 +37,7 @@ Cut order if behind: 1) email notification (in-app only), 2) frontend polish, 3)
 - Test: `pytest tests/test_verify.py`: expected/hidden text absent from every response; attempt lock after 3; pass and fail cases.
 
 ## 7. [SONNET] Notification and recovery handoff with status flow reported, matched, verified, returned (1:35-1:45)
+- Note: status flow, notifications, handoff and confirm-return were built in Task 6 at the user's request (`app/flow.py`, `app/claims.py`, `tests/test_verify.py`). Left for Task 7: `DELETE /api/items/{id}` and retention expiry.
 - Done when: Status transitions enforced; handoff blocked until verified; in-app notifications written to both sides.
 - Test: `pytest tests/test_flow.py`: illegal transitions rejected; handoff 403 before verified.
 - Also: `DELETE /api/items/{id}` with manage token; expire reports after `RETENTION_DAYS`; contact details only in handoff after verification.

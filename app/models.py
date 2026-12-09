@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -103,6 +103,17 @@ class MatchCandidate(BaseModel):
     reasons: list[str]
     distinguishing_differences: list[Difference]
     pii_withheld: bool
+    match_id: UUID | None = None
+    state: str | None = None  # stored match state: possible, matched, verified, rejected, returned
+
+
+class MatchCase(BaseModel):
+    """A stored match of this item. Closed ones (verified, returned, rejected) stay listed on recompute."""
+
+    match_id: UUID
+    other_item_id: UUID
+    score: int
+    state: str
 
 
 class MatchesResponse(BaseModel):
@@ -115,3 +126,49 @@ class MatchesResponse(BaseModel):
     note: str | None
     reranked: bool
     candidates: list[MatchCandidate]
+    cases: list[MatchCase] = []
+
+
+class VerificationStart(BaseModel):
+    """Question text only. Expected answers and hidden details never leave the server."""
+
+    match_id: UUID
+    questions: list[str]
+    attempts_left: int
+
+
+class AnswersIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answers: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(min_length=3, max_length=3)
+
+    @field_validator("answers", mode="after")
+    @classmethod
+    def _clean(cls, v: list[str]) -> list[str]:
+        return [clean_text(a, 300) for a in v]
+
+
+class AnswerResult(BaseModel):
+    """Same shape for pass and fail: no per-question scores, so no oracle for which answer was wrong."""
+
+    passed: bool
+    attempts_left: int
+
+
+class Handoff(BaseModel):
+    match_id: UUID
+    state: str
+    pickup_location: str | None
+    other_party_contact: str | None
+    handoff_code: str
+
+
+class ReturnConfirmed(BaseModel):
+    match_id: UUID
+    state: str
+
+
+class Notification(BaseModel):
+    message: str
+    read: bool
+    created_at: datetime

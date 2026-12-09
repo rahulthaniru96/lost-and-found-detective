@@ -12,7 +12,13 @@
 - Search similarity is untuned cosine over 12 sample items; thresholds and the labelled evaluation come in Task 5. Top-1 for the keys query was a different-coloured-tag decoy ('green tag' ahead of nothing else), so decoy handling is unverified.
 - Embedding backfill runs at startup (up to 50 rows, stops on first Gemini failure); each cold start with missing vectors adds latency.
 - `tests/eval_matching.py` (TASKS.md Task 5 done-when: top-3 hit rate text-only vs hybrid) is NOT built. Constants were checked only by eye on the 12 seed items.
-- Mixed-modality embeddings: text-only vs text+photo cosine sits lower (0.634 seen for a true keys pair), so reports without photos score 0 on the embedding component. Unfixed.
-- Matches are recomputed on every GET (one Gemini session, ~5-9 s) and not stored in `lf_matches`; Task 6 must persist them.
+- Matches are recomputed on every GET (one Gemini session, ~5-9 s); results are upserted into `lf_matches`.
 - Gemini function calling verified live on gemini-2.5-flash (2 turns typical); the 3-turn cap and deadline are only unit-tested.
 - Seed has no true found pair for 'Keys with red tag'; the decoy regression test adds a synthetic red-tag found item.
+- Embedding ranges (0.55-0.90 photo pairs, 0.45-0.80 otherwise) are starting guesses; pairs where neither side has a photo are untested. With these ranges unrelated seed photo pairs score ~20-28 points higher on code alone, so in Gemini fallback some decoys reach "matched".
+- Confirmed colour contradiction uses exact string compare: synonyms ("navy blue" vs "dark blue") cap a true pair at 54 (seen live in Task 6).
+- Verification attempts are not race-proof: parallel answer requests could record more than 3 attempts (no unique `(match_id, attempt_no)` constraint; tables cannot be altered). The DB CHECK `attempt_no <= 3` rejects a 4th row, which would surface as a 500.
+- Question leak filter is word-based: Gemini often names the secret (e.g. "sticker") and those questions are replaced by generic ones, so many runs end with 1-3 generic questions. Place/kind words ("bottom", "letters") are allowed and may hint at the area of the detail.
+- Injection guard on answers is a regex plus Gemini's instructions; paraphrased injections rely on Gemini alone (live: scored 0).
+- Claimant answers are stored in `lf_verification_attempts.answers`; they are removed only when the item row is deleted (cascade), not on expiry.
+- Matches persist on each GET of `/matches`; this also moves sample items to status `matched` and writes notifications for them.

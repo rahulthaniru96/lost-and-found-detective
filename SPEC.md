@@ -33,11 +33,12 @@ Public item view (pydantic `PublicItem`, used as `response_model` so extra field
 - `GET /healthz`
 - `POST /api/items` multipart/JSON (validated, size/type-limited image) -> `{id, manage_token}`; triggers agent.
 - `GET /api/items/{id}` public view.
-- `GET /api/items/{id}/matches` (token) ranked matches.
-- `POST /api/matches/{id}/verify/start` (token) -> questions (no answers).
-- `POST /api/matches/{id}/verify/answer` (token) `{answers[]}` -> `{passed, attempts_left}` (never echoes expected).
-- `GET /api/matches/{id}/handoff` (token, only if verified).
-- `POST /api/matches/{id}/return` (token) -> status `returned`.
+- `GET /api/items/{id}/matches` (token) ranked matches; each kept candidate is upserted into `lf_matches` and carries `match_id`; `cases` lists every stored match (closed ones too).
+- `POST /api/matches/{id}/verification/start` (claimant = lost item's token) -> 3 questions (no answers; stored questions are reused, never regenerated).
+- `POST /api/matches/{id}/verification/answer` (claimant token) `{answers[3]}` -> `{passed, attempts_left}` only (never echoes expected, no per-question scores). 3 failures lock the match (`rejected`, HTTP 423).
+- `GET /api/matches/{id}/handoff` (either party's token; 403 until verified) -> pickup location, other party's contact, handoff code.
+- `POST /api/matches/{id}/confirm-return` (finder = found item's token) -> `returned`.
+Status flow, enforced in `app/flow.py`: items `reported -> matched -> verified -> returned`, one step at a time; matches `possible|matched -> verified -> returned`, or `-> rejected` (locked).
 - `GET /api/items/{id}/notifications` (token).
 - `GET /api/items` public list (PublicItem only; used by the UI and the sample demo).
 - `DELETE /api/items/{id}` (token) deletes the report and its image (privacy).
@@ -49,9 +50,9 @@ Privacy/legal: approximate location only; EXIF stripped from uploads; reports ex
 2. Attribute extraction: Gemini vision + structured JSON schema -> attributes.
 3. Embedding: gemini-embedding-2 on image+text -> store vector.
 4. Candidate search: load opposite-`kind` items from storage, filter by time window (found after lost, within N days) and distance (haversine), then numpy cosine similarity over the in-memory list. Top 5. (Fine for 12-50 items; faster than a vector DB, easy to test.)
-5. Score and explain (Task 5, user-set weights): deterministic score in code (`0.50*embedding + 0.20*location + 0.15*time + 0.15*category`, each 0-1, 0-100 points; `app/scoring.py`), Gemini re-rank via function calling over the top 5 (`app/rerank.py`, tools get_candidate_details / compare_attributes / submit_rerank) blended downgrade-only `min(det, 0.6*det + 0.4*rerank)`, confirmed colour/brand contradictions cap at 54; supervisor (`app/supervisor.py`) returns one decision abstain/twin_alert/high/medium. Hard vetoes: same kind, found before lost, outside 14-day window, beyond 25 km. Status: >=70 `matched` (notify), 40-69 `possible`, <40 dropped. Constants (SIM_FLOOR 0.75, 2 km location scale) were set from the 12 seed items, not a labelled evaluation.
+5. Score and explain (Task 5, user-set weights): deterministic score in code (`0.50*embedding + 0.20*location + 0.15*time + 0.15*category`, each 0-1, 0-100 points; `app/scoring.py`), Gemini re-rank via function calling over the top 5 (`app/rerank.py`, tools get_candidate_details / compare_attributes / submit_rerank) blended `min(det, 0.6*det + 0.4*rerank)` (Gemini lowers only), confirmed colour/brand contradictions cap at 54; one capped promotion: code score >= 35, no veto or confirmed contradiction, and rerank >= 85 lifts a pair below 40 to exactly 40 ("possible"), never higher; supervisor (`app/supervisor.py`) returns one decision abstain/twin_alert/high/medium. Hard vetoes: same kind, found before lost, outside 14-day window, beyond 25 km. Status: >=70 `matched` (notify), 40-69 `possible`, <40 dropped. Embedding part: cosine mapped linearly to 0-1 and clamped, 0.55-0.90 when both items have a photo, 0.45-0.80 otherwise. Constants (these ranges, 2 km location scale) are starting guesses tuned by eye on the 12 seed items, not a labelled evaluation.
 6. Verification: Gemini generates 3 questions from the found item's hidden details (question text only, expected answers stored server-side).
-7. Answer scoring: Gemini compares each answer to expected, returns 0-1; pass if mean >=0.7 and no more than one question below 0.4. Cap 3 attempts, then match locked. Fallback if Gemini fails: normalized string overlap.
+7. Answer scoring: Gemini compares each answer to expected, returns 0-1; pass if mean >=0.7 and no more than one question below 0.4. Answers with injection phrasing score 0 in code. Cap 3 attempts, then match locked. Fallback if Gemini fails: word overlap. Questions that use a word of the secret (other than words for place or kind of detail) are replaced with generic ones (`app/verify.py`).
 8. Notify: write in-app notifications to both parties.
 9. Handoff: reveal pickup label + contact code; both sides can mark `returned`.
 

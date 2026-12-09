@@ -18,9 +18,19 @@ def row(kind, hours=0, lat=12.9709, lng=77.5953, category="wallet"):
     }
 
 
-@pytest.mark.parametrize(("sim", "expected"), [(1.0, 1.0), (0.875, 0.5), (0.75, 0.0), (0.2, 0.0)])
-def test_embedding_score_rescales_above_floor(sim, expected):
-    assert embedding_score(sim) == pytest.approx(expected)
+@pytest.mark.parametrize(
+    ("sim", "photos", "expected"),
+    [(0.90, True, 1.0), (0.725, True, 0.5), (0.55, True, 0.0), (0.80, False, 1.0), (0.2, False, 0.0)],
+)
+def test_embedding_score_is_linear_per_modality_and_clamped(sim, photos, expected):
+    assert embedding_score(sim, photos) == pytest.approx(expected)
+
+
+def test_text_only_report_against_photo_item_keeps_embedding_credit():
+    """Regression: real red-tag keys case, text-only report vs photo seed item at cosine 0.634 scored 0."""
+    lost, found = row("lost"), {**row("found", hours=2), "image_mime": "image/jpeg"}
+    b = score(lost, found, similarity=0.634)
+    assert b.embedding == pytest.approx((0.634 - 0.45) / 0.35, abs=1e-3) and b.embedding > 0.5
 
 
 def test_location_time_and_category_components():
@@ -38,7 +48,7 @@ def test_location_time_and_category_components():
 
 
 def test_score_weights_sum_to_100_points_for_a_perfect_pair():
-    b = score(row("lost"), row("found"), similarity=1.0)
+    b = score(row("lost"), row("found"), similarity=1.0)  # no photos: text range, 1.0 clamps
     assert sum(scoring.WEIGHTS.values()) == pytest.approx(1.0)
     assert (b.embedding, b.location, b.time, b.category, b.deterministic) == (1.0, 1.0, 1.0, 1.0, 100)
 

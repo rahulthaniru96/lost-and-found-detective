@@ -18,7 +18,13 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 
-const say = (msg) => { alertBox.textContent = ""; statusBox.textContent = msg; };
+let sayTimer = 0;
+const say = (msg) => {
+  alertBox.textContent = "";
+  statusBox.textContent = msg;
+  clearTimeout(sayTimer); // the toast would cover content on small screens; it has been announced by then
+  sayTimer = setTimeout(() => { if (statusBox.textContent === msg) statusBox.textContent = ""; }, 6000);
+};
 const fail = (msg) => { statusBox.textContent = ""; alertBox.textContent = msg; };
 const clearMsgs = () => { statusBox.textContent = ""; alertBox.textContent = ""; };
 const when = (iso) => new Date(iso).toLocaleString();
@@ -67,6 +73,11 @@ async function api(path, { method = "GET", token, json, body } = {}) {
 // ---- shared pieces -------------------------------------------------------------------------
 const sampleBadge = (item) => (item.is_sample ? h("span", { class: "badge" }, "SAMPLE") : null);
 const kindWord = (k) => (k === "lost" ? "Lost" : "Found");
+const kindBadge = (k) => h("span", { class: `badge ${k === "lost" ? "lost" : "found"}` }, k === "lost" ? "LOST" : "FOUND");
+const caseNo = (id) => `Case ${id.replaceAll("-", "").slice(0, 6).toUpperCase()}`;
+// Screen readers get the final text at once; the aria-hidden copy is what fx.js animates.
+const decode = (text, cls) => h("span", { class: cls }, h("span", { class: "sr-only" }, text), h("span", { "aria-hidden": "true", "data-scramble": text }, text));
+const counted = (n) => h("strong", {}, h("span", { class: "sr-only" }, String(n)), h("span", { "aria-hidden": "true", "data-count": n }, String(n)));
 
 function photo(item) {
   if (item.attributes?.contains_pii) {
@@ -78,18 +89,35 @@ function photo(item) {
   return img;
 }
 
+function thumb(item) {
+  if (item.attributes?.contains_pii) return h("p", { class: "thumb-none" }, "Photo routed to the office: it may show personal data.");
+  const label = item.is_sample ? `Generated sample image of ${item.title}` : `Photo of ${item.title}`;
+  const img = h("img", { class: "thumb", src: `/api/items/${item.id}/image`, alt: label, loading: "lazy", width: 400, height: 300 });
+  img.addEventListener("error", () => img.replaceWith(h("p", { class: "thumb-none" }, "No photo for this item.")));
+  return img;
+}
+
 function card(item) {
   return h("li", { class: "card" },
-    h("h2", {}, h("a", { href: `#/item/${item.id}` }, item.title)), " ", sampleBadge(item),
-    h("p", { class: "meta" }, `${kindWord(item.kind)} · ${item.location_text || "place not given"} · ${when(item.event_time)} · status: ${item.status}`),
+    h("div", { class: "card-head" }, h("span", { class: "mono" }, caseNo(item.id)), h("span", {}, kindBadge(item.kind), " ", sampleBadge(item))),
+    thumb(item),
+    h("h2", {}, h("a", { href: `#/item/${item.id}` }, item.title)),
+    h("p", { class: "meta" }, `${item.location_text || "place not given"} · ${when(item.event_time)}`),
+    h("p", { class: "mono" }, `Status: ${item.status}`),
   );
 }
 
-function page(title, ...kids) {
+function mount(title, heading, kids) {
   document.title = `${title} · Lost & Found Matcher`;
-  const heading = h("h1", { tabindex: "-1" }, title);
-  main.replaceChildren(heading, ...kids.flat().filter((k) => k != null && k !== false));
-  heading.focus();
+  const nodes = kids.flat().filter((k) => k != null && k !== false);
+  main.replaceChildren(...(nodes.some((n) => n.contains?.(heading)) ? [] : [heading]), ...nodes);
+  window.FX?.top();
+  heading.focus({ preventScroll: true });
+  try { window.FX?.enter(main); } catch { /* decoration only */ }
+}
+
+function page(title, ...kids) {
+  mount(title, h("h1", { tabindex: "-1" }, title), kids);
 }
 
 const field = (id, label, control, hint) =>
@@ -102,6 +130,7 @@ async function browse() {
   const kind = h("select", { id: "kind" }, h("option", { value: "" }, "Lost and found"),
     h("option", { value: "lost" }, "Lost only"), h("option", { value: "found" }, "Found only"));
   const list = h("ul", { class: "cards", "aria-label": "Items" });
+  const real = items.filter((i) => !i.is_sample);
   const draw = () => {
     const needle = q.value.trim().toLowerCase();
     const shown = items.filter((i) => (!kind.value || i.kind === kind.value) &&
@@ -111,7 +140,26 @@ async function browse() {
   };
   q.addEventListener("input", draw);
   kind.addEventListener("change", draw);
-  page("Browse items", field("q", "Search by words", q), field("kind", "Show", kind), list);
+  const heading = h("h1", { tabindex: "-1", class: "hero-title" }, "Found it. ", h("em", {}, "Prove it's yours."));
+  const word = "LOST · FOUND · VERIFIED · RETURNED · ";
+  mount("Browse items", heading, [
+    h("section", { class: "hero", "aria-labelledby": "hero-kicker" },
+      h("canvas", { "aria-hidden": "true" }),
+      h("p", { class: "mono", id: "hero-kicker" }, "Case file · Lost & Found Matcher"),
+      heading,
+      h("p", { class: "lede" }, "Report what you lost or found. AI compares photos, words, places and times, then the owner proves it with questions only they can answer."),
+      h("a", { class: "button primary magnetic", href: "#/report/lost" }, "Report a lost item"),
+      h("a", { class: "button magnetic", href: "#/report/found" }, "Report a found item"),
+      h("ul", { class: "stats", "aria-label": "Live counts" },
+        h("li", {}, counted(real.filter((i) => i.status !== "returned").length), h("span", { class: "mono" }, "Open real reports")),
+        h("li", {}, counted(real.filter((i) => i.status === "returned").length), h("span", { class: "mono" }, "Returned")),
+        h("li", {}, counted(items.length - real.length), h("span", { class: "mono" }, "Sample items")))),
+    h("div", { class: "marquee", "aria-hidden": "true" }, h("div", { class: "marquee-track" }, [0, 1, 2, 3].map(() => h("span", {}, word)))),
+    h("h2", {}, "Browse the case files"),
+    h("div", { class: "filters" }, field("q", "Search by words", q), field("kind", "Show", kind)),
+    h("hr", { class: "rule" }),
+    list,
+  ]);
   draw();
 }
 
@@ -161,11 +209,11 @@ async function shrink(file) {
   return new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85)); // re-encoding also drops EXIF/GPS
 }
 
-function reportForm() {
+function reportForm(preset = "lost") {
   const radio = (v, text, checked) => h("label", {}, h("input", { type: "radio", name: "kind", value: v, checked }), ` ${text}`);
   const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   const form = h("form", {},
-    h("fieldset", {}, h("legend", {}, "What happened?"), radio("lost", "I lost something", true), radio("found", "I found something", false)),
+    h("fieldset", {}, h("legend", {}, "What happened?"), radio("lost", "I lost something", preset === "lost"), radio("found", "I found something", preset === "found")),
     field("description", "Describe the item", h("textarea", { id: "description", name: "description", rows: 4, minlength: 10, maxlength: 1000, required: true }),
       "10 to 1000 characters: colour, brand, size, where exactly."),
     field("location_text", "Where (area or building, not a full address)", h("input", { type: "text", id: "location_text", name: "location_text", minlength: 2, maxlength: 120, required: true })),
@@ -177,7 +225,7 @@ function reportForm() {
     field("image", "Photo (optional)", h("input", { type: "file", id: "image", name: "image", accept: "image/*" }),
       "Resized in your browser before upload. Location data in the photo is removed."),
     h("p", { class: "notice" }, "Privacy: we store what you enter here, and the photo, to match items and check ownership. Contact details stay hidden until ownership is verified. Reports are deleted after the retention period (30 days by default) or whenever you delete them."),
-    h("button", { type: "submit" }, "Submit report"),
+    h("button", { type: "submit", class: "button primary magnetic" }, "Submit report"),
   );
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -198,7 +246,11 @@ function reportForm() {
       reportDone(made, kind);
     } catch (e) { fail(e.message); button.disabled = false; }
   });
-  page("Report a lost or found item", form);
+  page("Report a lost or found item", h("div", { class: "split" }, form,
+    h("aside", { "aria-labelledby": "how" }, h("h2", { id: "how" }, "How it works"), h("ol", { class: "steps" },
+      h("li", {}, h("strong", {}, "Report"), "Describe the item, where and when. Add a photo if you have one."),
+      h("li", {}, h("strong", {}, "Match"), "AI compares new reports against the opposite kind and explains every match."),
+      h("li", {}, h("strong", {}, "Prove it"), "The owner answers questions only they can answer. Contact details unlock only after that.")))));
 }
 
 function reportDone(made, kind) {
@@ -232,6 +284,7 @@ const BAND = {
   medium: "Possible match: worth a look, but not certain.",
   low: "No convincing match yet. New reports are checked each time you open this page.",
 };
+const BADGE = { high: "Strong match", medium: "Possible match", low: "No match yet" };
 const LIKELY = { matched: "Likely match", possible: "Possible match" };
 const STATE = { possible: "Possible match", matched: "Likely match", verified: "Ownership verified", rejected: "Verification locked", returned: "Returned to owner" };
 
@@ -251,9 +304,10 @@ async function matches(id) {
     h("h3", {}, STATE[c.state] || c.state), h("a", { href: `#/item/${c.other_item_id}` }, "View the other item"), " ",
     caseAction(own, c.match_id, c.state, claimant)));
   page("Matches",
-    h("p", { class: "notice" }, BAND[res.band]),
-    res.decision === "twin_alert" && res.question ? h("p", { class: "notice twin" }, h("strong", {}, "Two items look alike. Check this: "), res.question) : null,
-    res.note ? h("p", { class: "meta" }, res.note) : null,
+    h("div", { class: "verdict" }, h("p", { class: "mono" }, `${caseNo(id)} · verdict`),
+      decode(BADGE[res.band], `band ${res.band}`), h("p", {}, BAND[res.band]), res.note ? h("p", { class: "meta" }, res.note) : null),
+    res.decision === "twin_alert" && res.question ? h("section", { class: "notice twin", "aria-labelledby": "twin" },
+      h("h2", { id: "twin" }, "Two items look alike"), h("p", {}, "Check this before you claim one: ", res.question)) : null,
     h("ul", { class: "cards", "aria-label": "Candidates" }, open, closed));
   say(res.candidates.length ? `${res.candidates.length} candidate${res.candidates.length === 1 ? "" : "s"} found.` : "No candidates yet.");
 }
@@ -272,7 +326,7 @@ async function verify(matchId, itemId) {
   const start = await api(`/api/matches/${matchId}/verification/start`, { method: "POST", token: own.token });
   const inputs = start.questions.map((q, i) => field(`a${i}`, q, h("input", { type: "text", id: `a${i}`, maxlength: 300, required: true, autocomplete: "off" })));
   const left = h("p", { class: "meta" }, `Attempts left: ${start.attempts_left}`);
-  const form = h("form", {}, ...inputs, left, h("button", { type: "submit" }, "Check my answers"));
+  const form = h("form", {}, ...inputs, left, h("button", { type: "submit", class: "button primary" }, "Check my answers"));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const answers = inputs.map((_, i) => form.querySelector(`#a${i}`).value.trim());
@@ -290,7 +344,7 @@ async function verify(matchId, itemId) {
       if (r.attempts_left) button.disabled = false;
     } catch (e) { fail(e.message); button.disabled = e.status === 423; }
   });
-  page("Verify ownership", h("p", {}, "Answer these questions about the item. Only the real owner should be able to."), form);
+  page("Verify ownership", h("div", { class: "calm" }, h("p", { class: "lede" }, "Answer these questions about the item. Only the real owner should be able to."), form));
 }
 
 async function handoff(matchId, itemId) {
@@ -300,11 +354,11 @@ async function handoff(matchId, itemId) {
   try { res = await api(`/api/matches/${matchId}/handoff`, { token: own.token }); } catch (e) {
     return page("Pickup details", h("p", { class: "notice" }, e.status === 403 ? "Pickup and contact details unlock after ownership is verified." : e.message));
   }
-  const rows = [["Where to collect", res.pickup_location || "Not given"], ["Contact the other person", res.other_party_contact || "They gave no contact email"], ["Handover code (same on both sides)", res.handoff_code], ["Status", h("span", { id: "state" }, STATE[res.state] || res.state)]];
+  const rows = [["Where to collect", res.pickup_location || "Not given"], ["Contact the other person", res.other_party_contact || "They gave no contact email"], ["Handover code (same on both sides)", decode(res.handoff_code, "code")], ["Status", h("span", { id: "state" }, STATE[res.state] || res.state)]];
   const markable = own.kind === "found" && res.state === "verified";
   const done = markable ? h("button", { type: "button", id: "return" }, "Mark as returned") : null;
-  page("Pickup details", h("dl", {}, rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])), done,
-    own.kind === "lost" && res.state === "verified" ? h("p", { class: "meta" }, "The finder marks the item returned after the handover.") : null);
+  page("Pickup details", h("div", { class: "calm" }, h("dl", {}, rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])), done,
+    own.kind === "lost" && res.state === "verified" ? h("p", { class: "meta" }, "The finder marks the item returned after the handover.") : null));
   done?.addEventListener("click", async () => {
     done.disabled = true;
     try {
@@ -340,13 +394,16 @@ function privacy() {
 
 // ---- router --------------------------------------------------------------------------------
 const ROUTES = [
-  [/^#\/?$/, browse], [/^#\/report$/, reportForm], [/^#\/mine$/, myReports], [/^#\/privacy$/, privacy],
+  [/^#\/?$/, browse], [/^#\/report(?:\/(lost|found))?$/, reportForm], [/^#\/mine$/, myReports], [/^#\/privacy$/, privacy],
   [/^#\/item\/([\w-]+)$/, itemDetail], [/^#\/matches\/([\w-]+)$/, matches], [/^#\/notes\/([\w-]+)$/, notes],
   [/^#\/verify\/([\w-]+)\/([\w-]+)$/, verify], [/^#\/handoff\/([\w-]+)\/([\w-]+)$/, handoff],
 ];
 
 async function route() {
   const hash = location.hash || "#/";
+  if (!hash.startsWith("#/")) return; // in-page anchors such as the skip link are not routes
+  for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === hash);
+  document.querySelectorAll("nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   const hit = ROUTES.map(([re, fn]) => [re.exec(hash), fn]).find(([m]) => m);
   if (!hit) return page("Page not found", h("a", { href: "#/" }, "Back to browse"));
   clearMsgs();
@@ -359,7 +416,7 @@ async function route() {
   }
 }
 
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => { window.FX?.routeStart(); route(); });
 // Clicking a link to the page you are already on (e.g. "Report another" after saving) fires no hashchange.
 document.addEventListener("click", (ev) => {
   const link = ev.target.closest("a[href^='#/']");

@@ -12,6 +12,7 @@ from tests.fake_storage import FakeStorage
 STATIC = Path(__file__).resolve().parent.parent / "static"
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 JS = (STATIC / "app.js").read_text(encoding="utf-8")
+FX = (STATIC / "fx.js").read_text(encoding="utf-8")
 PNG = "iVBORw0KGgo="
 
 
@@ -24,6 +25,10 @@ def test_page_basics_skip_link_lang_live_regions_and_no_external_resources():
 
 
 def test_script_never_writes_markup():
+    assert 'matchMedia("(prefers-reduced-motion: reduce)")' in FX and "window.FX = noop" in FX
+    assert "https://" not in FX and "innerHTML" not in FX
+    for vendored in ("vendor/gsap.min.js", "vendor/ScrollTrigger.min.js", "vendor/lenis.min.js"):
+        assert f'src="/static/{vendored}"' in HTML and (STATIC / vendored).is_file()
     for banned in (
         "innerHTML",
         "outerHTML",
@@ -84,4 +89,9 @@ def test_csp_header_on_pages_and_api(client):
     c, _ = client
     for path in ("/", "/static/app.js", "/healthz"):
         csp = c.get(path).headers["content-security-policy"]
-        assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp and "unsafe" not in csp
+        assert (
+            "default-src 'none'" in csp
+            and "font-src 'self'" in csp
+            and "frame-ancestors 'none'" in csp
+            and "unsafe" not in csp
+        )

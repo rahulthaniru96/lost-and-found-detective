@@ -3,23 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'">
   <title>Lost &amp; Found Matcher</title>
+  <link rel="preload" href="/static/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/vendor/gsap.min.js" defer></script>
+  <script src="/static/vendor/ScrollTrigger.min.js" defer></script>
+  <script src="/static/vendor/lenis.min.js" defer></script>
+  <script src="/static/fx.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to main content</a>
+  <div id="preloader" aria-hidden="true"><span class="mono">Opening case file</span><span class="count">0</span></div>
+  <div id="wipe" aria-hidden="true"></div>
   <div class="banner" role="note">
     <strong>Demo data:</strong> items marked <span class="badge">SAMPLE</span> are fake, with generated placeholder images.
     This is a demo, not a real recovery service. It cannot guarantee that anything is returned.
   </div>
   <header>
-    <p class="brand">Lost &amp; Found Matcher</p>
+    <p class="brand"><a href="#/">Lost &amp; Found<span class="dot">.</span></a></p>
     <nav aria-label="Main">
       <ul>
         <li><a href="#/">Browse items</a></li>
-        <li><a href="#/report">Report lost or found</a></li>
+        <li><a href="#/report">Report an item</a></li>
         <li><a href="#/mine">My reports</a></li>
         <li><a href="#/privacy">Privacy and terms</a></li>
       </ul>

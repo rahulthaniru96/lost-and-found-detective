@@ -24,3 +24,4 @@
 - Matches persist on each GET of `/matches`; this also moves sample items to status `matched` and writes notifications for them.
 - Frontend was exercised by a scripted headless Chrome (DOM clicks), not by a human with keyboard or screen reader; colour contrast was chosen, not measured; the PII-photo notice and the twin-alert question were not seen in a browser.
 - Tokens live in localStorage, so clearing browser data loses control of a report (it then expires by retention).
+- Job B UI: checked only in headless Chrome (no real phone, Safari or Firefox, no screen reader); the WebGL hero was seen at 1280 only (skipped under 700 px by design); browse cards request /image for every item, so items without a photo log a 404 in the console.

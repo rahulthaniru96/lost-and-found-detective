@@ -247,14 +247,27 @@ function enhanceReportForm(form) {
   });
   preview.addEventListener("error", () => { preview.hidden = true; fail("That file is not a readable image. Please choose a JPG, PNG or WebP photo."); });
 
-  for (const el of form.querySelectorAll("input[required]:not([type=radio]), textarea[required]")) {
+  // Only speak up about a field the user has typed in, or after a submit attempt: tabbing past stays silent.
+  const required = [...form.querySelectorAll("input[required]:not([type=radio]), textarea[required]")];
+  let submitted = false;
+  const attempted = () => {
+    submitted = true;
+    for (const el of required) if (!el.value.trim()) el.setAttribute("aria-invalid", "true");
+  };
+  form.addEventListener("submit", attempted);
+  form.addEventListener("invalid", attempted, true); // the browser's own required check stops submit before "submit" fires
+  for (const el of required) {
     const name = form.querySelector(`label[for="${el.id}"]`).firstChild.textContent.trim();
+    let dirty = false;
     el.addEventListener("blur", () => {
-      if (el.value.trim()) return;
+      if (el.value.trim() || !(dirty || submitted)) return;
       el.setAttribute("aria-invalid", "true");
       fail(`${name}: this field is required.`);
     });
-    el.addEventListener("input", () => { if (el.value.trim()) el.removeAttribute("aria-invalid"); });
+    el.addEventListener("input", () => {
+      dirty = true;
+      if (el.value.trim()) el.removeAttribute("aria-invalid");
+    });
   }
 }
 

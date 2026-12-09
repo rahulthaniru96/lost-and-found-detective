@@ -94,6 +94,62 @@ How to read this honestly:
 - Fraud claims are graded by the word-overlap fallback against the hidden detail; the control row shows the same
   grader accepts an owner who states that detail.
 
+## Design decisions — what we deliberately did not build
+
+Each of these is a choice with a reason, not an oversight.
+
+**No accounts or login.** Ownership is proved by knowledge, not identity. Each report is tied to a manage
+token held in the reporter's browser (`manage_token_hash`, `app/claims.py`), and a wrong token, the other
+party's token and an unknown match id all return the same 404, so match ids cannot be probed. Requiring
+signup is the friction that stops people reporting in the first place: in an MTA Inspector General sting,
+20 of 24 items handed to transit staff were never logged, the process being described as too cumbersome.
+The tradeoff, stated plainly: clearing browser storage loses the ability to manage your own report.
+
+**No confidence percentage shown to the user.** The supervisor works in integer points and exposes a band —
+high, medium, twin alert, abstain — never a number (`app/supervisor.py`). A percentage implies a precision
+these thresholds have not earned, and a model's opinion of its own confidence is not used as a signal at all.
+
+**Contact details are never shown before verification passes.** There is no "message the finder" path that
+bypasses the ownership check, because that path is the one a fisherman would use.
+
+**Free-text area instead of map coordinates.** The "where" field asks for an area or building, not a full
+address, and no geolocation is collected. Precise coordinates of where a person lost a wallet are exactly
+what a public board should not hold.
+
+**Photos: 15 MB rejected client-side, resized to 1024 px, capped at 2 MB server-side.** Re-encoding strips
+EXIF and GPS as a side effect, and a decompression-bomb guard is in place (`app/intake.py`). Items flagged
+as showing personal data never have a photo served at all: `GET /api/items/{id}/image` returns 404 and the
+card shows a routed-to-office notice instead.
+
+**No vector database.** Cosine similarity is computed in code over stored vectors. At this scale that is
+equivalent to an index, and it avoids infrastructure that would not change a single result.
+
+**No framework and no CDN.** Plain HTML/CSS/JS, with GSAP, Lenis and the fonts vendored into
+`static/vendor/` and `static/fonts/`. A strict Content-Security-Policy is only meaningful if nothing loads
+from a third-party origin, and there is no build step to fail on a serverless deploy.
+
+**No multilingual intake.** Competing on breadth was a deliberate pass; that effort went into the decision
+layer instead.
+
+**No admin review queue.** Rather than escalating uncertainty to a human who does not exist in a demo, the
+supervisor abstains or asks one disambiguating question. The system declines to guess rather than deferring
+the guess.
+
+**No email or SMS notifications.** Notifications are in-app. External delivery needs provider credentials,
+deliverability handling and a spam surface, and contact exchange already happens in-app once verification
+passes.
+
+**No CAPTCHA.** Abuse is bounded by per-IP rate limits on report creation and deletion (`app/ratelimit.py`).
+CAPTCHAs add friction to a flow that already suffers from it, and they are a known accessibility problem.
+
+**No install-as-app (PWA).** A service worker's caching layer is a real risk against a strict CSP and a live
+deployment, for a tool used in short bursts rather than daily.
+
+**Not built, and what we would build next, in order:** a blind photo re-check (extract attributes from the
+photo alone, compare field by field against the written report, surface contradictions); owner-discovery
+clues (names, roll numbers or asset tags visible on the item — how the single recovered item in the MTA
+sting was returned); then a retention-clock badge over the existing 30-day policy.
+
 ## Limitations — what breaks first
 - The scoring constants in `app/scoring.py` and the confidence-band thresholds in `app/supervisor.py` are
   starting guesses tuned by eye on a handful of sample items, not a labelled evaluation set. The only measured numbers are

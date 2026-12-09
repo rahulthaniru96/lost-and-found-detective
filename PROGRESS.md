@@ -35,9 +35,8 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 ## Known issues
 - (resolved: user switched to gemini-2.5-flash) earlier gemini-3.8-flash timed out (>30 s, also with thinkingLevel low) on both plain text and image calls**; `gemini-2.5-flash` answered in ~1.7 s with valid schema output for the same real call (wallet sample image; injection text ignored). Key works. User must pick the model; intake degrades to `pending` meanwhile. `.env` left unchanged.
-- A real test row was created in `lf_items` (is_sample=false) during the live endpoint check; deleting it was blocked, so remove it by hand (id printed in the Task 3 report; title 'Black leather wallet', location 'Library entrance'). A uvicorn process may still run on port 8765.
+- Task 3 live-check test row is gone (no non-sample rows in lf_items as of Task 4). A uvicorn process may still run on port 8765; stop it if so.
 - Plan: Vercel + Supabase (done in code for storage/config). Embeddings for seed rows not yet computed.
 - Gemini model names not yet verified against current docs (Tasks 3/4).
 - Rate-limit state is per serverless instance (approximate).
 - README is UTF-16, convert in Task 10. Nothing pushed to GitHub.
-- User must create: Supabase project + run `db/schema.sql` (written in Task 3), Vercel project env vars.

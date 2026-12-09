@@ -2,15 +2,22 @@ from datetime import UTC, datetime, timedelta
 
 from app import gemini
 from app.embeddings import backfill
-from app.search import haversine_km, top_matches
+from app.scoring import haversine_km
+from app.search import top_matches
 from tests.fake_storage import FakeStorage
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 
 def item(kind, vec, days=0, lat=17.385, lng=78.486, id_=None):
-    return {"id": id_ or f"{kind}-{vec}-{days}", "kind": kind, "embedding": vec, "lat": lat, "lng": lng,
-            "event_time": (T0 + timedelta(days=days)).isoformat()}  # fmt: skip
+    return {
+        "id": id_ or f"{kind}-{vec}-{days}",
+        "kind": kind,
+        "embedding": vec,
+        "lat": lat,
+        "lng": lng,
+        "event_time": (T0 + timedelta(days=days)).isoformat(),
+    }
 
 
 def test_cosine_ranks_opposite_kind_and_caps_at_five():
@@ -36,12 +43,33 @@ def test_time_and_distance_filters_drop_candidates():
 
 def test_backfill_embeds_once_and_stops_when_gemini_is_down(monkeypatch):
     fake = FakeStorage()
-    fake.insert_items([{"kind": "lost", "title": "Wallet", "description": "black", "attributes": {},
-                        "is_sample": True, "image_b64": None} for _ in range(3)])  # fmt: skip
+    fake.insert_items(
+        [
+            {
+                "kind": "lost",
+                "title": "Wallet",
+                "description": "black",
+                "attributes": {},
+                "is_sample": True,
+                "image_b64": None,
+            }
+            for _ in range(3)
+        ]
+    )
     monkeypatch.setattr(gemini, "embed", lambda parts: [0.5] * gemini.EMBED_DIM)
     assert backfill(fake) == 3 and backfill(fake) == 0
 
-    fake.insert_items([{"kind": "found", "title": "Keys", "description": "x", "attributes": {},
-                        "is_sample": True, "image_b64": None}])  # fmt: skip
+    fake.insert_items(
+        [
+            {
+                "kind": "found",
+                "title": "Keys",
+                "description": "x",
+                "attributes": {},
+                "is_sample": True,
+                "image_b64": None,
+            }
+        ]
+    )
     monkeypatch.setattr(gemini, "embed", lambda parts: (_ for _ in ()).throw(ValueError("down")))
     assert backfill(fake) == 0

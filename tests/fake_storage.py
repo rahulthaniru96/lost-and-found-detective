@@ -34,6 +34,9 @@ class FakeStorage:
     def list_candidates(self, kind: str) -> list[dict[str, Any]]:
         return [r for r in self.rows if r["kind"] == kind and r.get("embedding")]
 
+    def get_owner_item(self, item_id: str) -> dict[str, Any] | None:
+        return next((r for r in self.rows if r["id"] == item_id), None)
+
     def list_items(self) -> list[dict[str, Any]]:
         return [{k: r.get(k) for k in PUBLIC} for r in self.rows]
 

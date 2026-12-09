@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import hmac
 import io
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -51,6 +52,10 @@ def new_token() -> tuple[str, str]:
 
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def token_matches(token: str, stored_hash: str) -> bool:
+    return hmac.compare_digest(hash_token(token), stored_hash)
 
 
 def build_row(

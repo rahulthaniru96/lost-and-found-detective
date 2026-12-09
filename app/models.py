@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.rerank import Difference
 from app.sanitize import clean_text
 
 
@@ -74,3 +75,43 @@ class ItemCreated(BaseModel):
     id: UUID
     manage_token: str
     extraction: Literal["done", "pending"]
+
+
+class ScoreBreakdown(BaseModel):
+    embedding: float
+    location: float
+    time: float
+    category: float
+    deterministic: int
+    rerank: int | None
+    final: int
+    contradictions: list[str]
+
+
+class MatchCandidate(BaseModel):
+    """A candidate as the owner sees it: public fields only, PII items reduced to a placeholder."""
+
+    id: UUID
+    title: str
+    category: str | None = None
+    attributes: dict[str, Any]
+    location_text: str | None = None
+    event_time: datetime
+    score: int
+    status: Literal["matched", "possible"]
+    breakdown: ScoreBreakdown
+    reasons: list[str]
+    distinguishing_differences: list[Difference]
+    pii_withheld: bool
+
+
+class MatchesResponse(BaseModel):
+    item_id: UUID
+    decision: Literal["abstain", "twin_alert", "high", "medium"]
+    band: Literal["high", "medium", "low"]
+    top: int | None
+    margin: int | None
+    question: str | None
+    note: str | None
+    reranked: bool
+    candidates: list[MatchCandidate]

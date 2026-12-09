@@ -13,7 +13,8 @@ PUBLIC_COLUMNS = (
 )
 
 EMBED_SOURCE_COLUMNS = "id,title,description,category,attributes,image_mime,image_b64"
-CANDIDATE_COLUMNS = "id,kind,event_time,lat,lng,embedding"
+CANDIDATE_COLUMNS = "id,kind,title,description,category,attributes,location_text,event_time,lat,lng,embedding"
+OWNER_COLUMNS = CANDIDATE_COLUMNS + ",manage_token_hash"
 
 
 def _now() -> str:
@@ -65,6 +66,18 @@ class Storage:
             .execute()
         )
         return res.data
+
+    def get_owner_item(self, item_id: str) -> dict[str, Any] | None:
+        """Private row for token-checked owner views. Never return it to a client as is."""
+        res = (
+            self._db.table("lf_items")
+            .select(OWNER_COLUMNS)
+            .eq("id", item_id)
+            .gt("expires_at", _now())
+            .limit(1)
+            .execute()
+        )
+        return res.data[0] if res.data else None
 
     def list_items(self) -> list[dict[str, Any]]:
         res = (

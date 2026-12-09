@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
@@ -16,8 +16,9 @@ from starlette.datastructures import UploadFile
 from app.config import get_settings
 from app.embeddings import backfill, embed_row
 from app.extract import extract_attributes
-from app.intake import MAX_IMAGE_BYTES, ImageError, build_row, new_token, process_image
-from app.models import ItemCreate, ItemCreated, PublicItem
+from app.intake import MAX_IMAGE_BYTES, ImageError, build_row, new_token, process_image, token_matches
+from app.matching import find_matches
+from app.models import ItemCreate, ItemCreated, MatchesResponse, PublicItem
 from app.ratelimit import RateLimiter
 from app.seed import seed_if_empty
 from app.storage import Storage
@@ -92,6 +93,24 @@ def get_item(item_id: UUID, storage: StorageDep):
     if item is None:
         raise HTTPException(status_code=404, detail="Not found")
     return item
+
+
+matches_limit = RateLimiter(limit=10, window_s=60)  # each call spends Gemini quota
+
+
+@app.get(
+    "/api/items/{item_id}/matches", response_model=MatchesResponse, dependencies=[Depends(matches_limit)]
+)
+def get_matches(
+    item_id: UUID,
+    storage: StorageDep,
+    x_manage_token: Annotated[str, Header(min_length=20, max_length=100)],
+):
+    item = storage.get_owner_item(str(item_id))
+    # same 404 for unknown item and wrong token: no way to probe which ids exist
+    if item is None or not token_matches(x_manage_token, item["manage_token_hash"]):
+        raise HTTPException(status_code=404, detail="Not found")
+    return find_matches(storage, item)
 
 
 @app.get("/", include_in_schema=False)

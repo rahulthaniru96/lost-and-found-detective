@@ -2,6 +2,7 @@
 
 ## Context rule
 At the start of every session read SPEC.md, TASKS.md and PROGRESS.md. After each task update PROGRESS.md (done, next, known issues). Never build features outside SPEC.md.
+PROGRESS.md is the session handoff file (current/next task, completed, remaining, known issues). Keep it current so any chat can be cleared and a new session resumes from it. Update it before ending any task or stopping mid-task.
 
 ## Model routing rule
 Before each task read its model label in TASKS.md. If the current model differs from the label, STOP and tell the user in one line which model to switch to and why. You cannot switch models yourself, so always ask. If a task fails twice on Sonnet, tell the user to switch to Opus for that task, then back.

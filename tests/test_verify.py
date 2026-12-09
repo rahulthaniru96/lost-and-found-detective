@@ -1,12 +1,14 @@
 """Ownership verification, handoff, return and notifications, end to end over HTTP with Gemini mocked."""
 
 import json
-from datetime import UTC, datetime
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import flow, gemini, verify
+from app import claims, flow, gemini, verify
 from app.intake import new_token
 from app.main import ALL_LIMITS, app, get_storage
 from app.notify import MATCH_FOUND, VERIFIED
@@ -196,3 +198,55 @@ def test_code_only_match_is_stored_possible_then_upgraded_once_by_gemini(case, m
         call(client, "GET", f"/api/items/{ids['claimant']}/matches", tokens["claimant"])
     assert fake.get_match(mid)["state"] == "matched"
     assert [n["message"] for n in fake.notifications] == [MATCH_FOUND, MATCH_FOUND]  # once per side
+
+
+def test_concurrent_answers_never_record_more_than_three_attempts(case, monkeypatch):
+    client, fake, fake_gemini, ids, tokens, mid = case
+    call(client, "POST", f"/api/matches/{mid}/verification/start", tokens["claimant"])
+    fake_gemini.scores = [0.0, 0.0, 0.0]
+    real = verify.score_answers
+
+    def slow(*a, **k):  # widen the window so every thread passes the pre-check before any attempt is saved
+        time.sleep(0.05)
+        return real(*a, **k)
+
+    monkeypatch.setattr(verify, "score_answers", slow)
+
+    def attempt(_: int) -> int:
+        try:
+            claims.submit_answers(fake, mid, tokens["claimant"], ["x", "y", "z"])
+        except claims.ClaimError as exc:
+            return exc.status
+        return 200
+
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(attempt, range(8)))
+    used = [a for a in fake.attempts if a["answers"] is not None]
+    assert len(used) <= 3 and len({a["attempt_no"] for a in used}) == len(used)  # never a duplicate slot
+    assert codes.count(200) == len(used)  # every accepted answer owns exactly one recorded attempt
+
+
+def test_delete_needs_the_token_and_cascades_everything(case):
+    client, fake, _, ids, tokens, mid = case
+    call(client, "POST", f"/api/matches/{mid}/verification/start", tokens["claimant"])
+    path = f"/api/items/{ids['claimant']}"
+    for bad in (None, tokens["finder"], "x" * 30):
+        assert call(client, "DELETE", path, bad).status_code in (404, 422)  # 422 only for the missing header
+    assert call(client, "DELETE", path, tokens["claimant"]).status_code == 204
+    assert not fake.matches and not fake.attempts and not fake.notifications
+    assert call(client, "GET", path, None).status_code == 404
+    assert call(client, "DELETE", path, tokens["claimant"]).status_code == 404
+
+
+def test_expired_items_vanish_everywhere_and_are_purged(case):
+    client, fake, _, ids, tokens, _ = case
+    past = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+    next(r for r in fake.rows if r["id"] == ids["stranger"])["expires_at"] = past
+    assert ids["stranger"] not in [i["id"] for i in client.get("/api/items").json()]
+    assert client.get(f"/api/items/{ids['stranger']}").status_code == 404
+    assert call(client, "GET", f"/api/items/{ids['stranger']}/matches", tokens["stranger"]).status_code == 404
+    assert ids["stranger"] not in [
+        r["id"] for r in fake.list_candidates("lost") + fake.list_candidates("found")
+    ]
+    fake.delete_expired()
+    assert ids["stranger"] not in [r["id"] for r in fake.rows]

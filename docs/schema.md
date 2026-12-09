@@ -29,6 +29,8 @@ id (uuid), lost_item_id, found_item_id (uuid, required), score (integer), reason
 ## lf_verification_attempts
 id (uuid), match_id (uuid), questions (jsonb, required; holds expected answers, server-side only), answers (jsonb), score (numeric), passed (boolean), attempt_no (integer, default 1; max 3 then the match locks), created_at.
 
+Unique index `lf_verification_attempts_match_slot_key` on (match_id, attempt_no) makes claiming an attempt atomic.
+
 ## lf_notifications
 id (uuid), item_id (uuid), message (text), read (boolean, default false), created_at.
 

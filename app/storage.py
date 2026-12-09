@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from postgrest.exceptions import APIError
 from supabase import Client, create_client
 
 from app.config import get_settings
@@ -121,6 +122,13 @@ class Storage:
         )
         return res.data[0] if res.data else None
 
+    def delete_item(self, item_id: str) -> None:
+        """Matches, attempts and notifications go with it (ON DELETE CASCADE)."""
+        self._db.table("lf_items").delete().eq("id", item_id).execute()
+
+    def delete_expired(self) -> None:
+        self._db.table("lf_items").delete().lte("expires_at", _now()).execute()
+
     def set_item_status(self, item_id: str, status: str) -> None:
         self._db.table("lf_items").update({"status": status}).eq("id", item_id).execute()
 
@@ -159,6 +167,28 @@ class Storage:
     def insert_attempt(self, row: dict[str, Any]) -> str:
         res = self._db.table("lf_verification_attempts").insert(row).execute()
         return res.data[0]["id"]
+
+    def claim_attempt(self, row: dict[str, Any], pending_id: str | None) -> str | None:
+        """Atomically take the next attempt slot; None if a concurrent request got it first.
+
+        An unfilled row is claimed by a conditional update (answers IS NULL); a new row relies on the unique
+        index on (match_id, attempt_no). `row["answers"]` is the non-null claim marker.
+        """
+        table = self._db.table("lf_verification_attempts")
+        if pending_id:
+            res = (
+                table.update({"answers": row["answers"]})
+                .eq("id", pending_id)
+                .is_("answers", "null")
+                .execute()
+            )
+            return pending_id if res.data else None
+        try:
+            return table.insert(row).execute().data[0]["id"]
+        except APIError as exc:
+            if exc.code == "23505":  # unique_violation
+                return None
+            raise
 
     def update_attempt(self, attempt_id: str, fields: dict[str, Any]) -> None:
         self._db.table("lf_verification_attempts").update(fields).eq("id", attempt_id).execute()

@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.datastructures import UploadFile
@@ -88,6 +88,7 @@ async def create_item(request: Request, storage: StorageDep):
 
 
 def save_report(storage: Storage, form: ItemCreate, image_jpeg: bytes | None) -> ItemCreated:
+    storage.delete_expired()  # retention enforced at request time, no background job (serverless)
     extraction = extract_attributes(form.description, image_jpeg)
     token, token_hash = new_token()
     row = build_row(form, extraction, image_jpeg, token_hash, get_settings().retention_days)
@@ -143,8 +144,15 @@ verify_answer_limit = RateLimiter(limit=3, window_s=60)  # strictest: guards aga
 handoff_limit = RateLimiter(limit=10, window_s=60)
 return_limit = RateLimiter(limit=5, window_s=60)
 notifications_limit = RateLimiter(limit=20, window_s=60)
+delete_limit = RateLimiter(limit=5, window_s=60)
 ALL_LIMITS = (create_limit, matches_limit, verify_start_limit, verify_answer_limit, handoff_limit,
-              return_limit, notifications_limit)  # fmt: skip
+              return_limit, notifications_limit, delete_limit)  # fmt: skip
+
+
+@app.delete("/api/items/{item_id}", status_code=204, dependencies=[Depends(delete_limit)])
+def delete_item(item_id: UUID, storage: StorageDep, token: TokenHeader) -> Response:
+    storage.delete_item(str(_owned_item(storage, item_id, token)["id"]))
+    return Response(status_code=204)
 
 
 @app.post(

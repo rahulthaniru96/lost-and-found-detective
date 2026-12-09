@@ -48,7 +48,8 @@ def _load(
 
 
 def _failed(attempts: list[dict[str, Any]]) -> int:
-    return sum(a["passed"] is False for a in attempts)
+    # a claimed-but-unscored attempt (answers set, passed None) also counts: a crash must not grant a retry
+    return sum(a["answers"] is not None and a["passed"] is not True for a in attempts)
 
 
 def start_verification(storage: Storage, match_id: str, token: str) -> VerificationStart:
@@ -86,6 +87,17 @@ def submit_answers(storage: Storage, match_id: str, token: str, answers: list[st
         raise ClaimError(409, "This match is already verified")
     if not attempts:
         raise ClaimError(409, "Start verification first")
+    pending = attempts[-1] if attempts[-1]["answers"] is None else None
+    claim = {
+        "match_id": match_id,
+        "questions": attempts[0]["questions"],
+        "attempt_no": failed + 1,
+        "answers": [],
+    }
+    # take the slot BEFORE scoring so two simultaneous requests cannot both spend an attempt
+    attempt_id = storage.claim_attempt(claim, pending["id"] if pending else None)
+    if attempt_id is None:
+        raise ClaimError(409, "Another answer is being processed, try again shortly")
     qas = [verify.QA.model_validate(q) for q in attempts[0]["questions"]]
     scores, source = verify.score_answers(finder["hidden_details"], qas, answers)
     passed = verify.passes(scores)
@@ -97,13 +109,9 @@ def submit_answers(storage: Storage, match_id: str, token: str, answers: list[st
             statuses = {i["id"]: flow.next_item_status(i["status"], "verified") for i in (claimant, finder)}
         except flow.FlowError as exc:
             raise ClaimError(409, "One of these items is already verified or returned") from exc
-    pending = attempts[-1] if attempts[-1]["answers"] is None else None
-    result = {"answers": answers, "score": round(sum(scores) / len(scores), 3), "passed": passed}
-    if pending:
-        storage.update_attempt(pending["id"], result)
-    else:
-        row = {"match_id": match_id, "questions": attempts[0]["questions"], "attempt_no": failed + 1}
-        storage.insert_attempt(row | result)
+    storage.update_attempt(
+        attempt_id, {"answers": answers, "score": round(sum(scores) / len(scores), 3), "passed": passed}
+    )
     if passed:
         storage.set_match_state(match_id, "verified")
         for item_id, status in statuses.items():

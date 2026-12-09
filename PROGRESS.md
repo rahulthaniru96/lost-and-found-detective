@@ -4,7 +4,7 @@ Single source of truth for session handoff. A fresh session reads SPEC.md, TASKS
 Update this file at the end of EVERY task (and when stopping mid-task): move the task to Completed, set the next one, list known issues.
 
 ## Current / Next task
-- **Task 7 [SONNET]**: only `DELETE /api/items/{id}` (manage token) and retention expiry remain; status flow, notifications and handoff were done in Task 6.
+- **Task 8 [SONNET]** frontend + accessibility (see TASKS.md).
 
 ## Completed
 - Task 0 [OPUS]: SPEC.md, CLAUDE.md, TASKS.md. Plan changes: Firestore -> SQLite -> Supabase Postgres behind `storage.py` + numpy cosine; Cloud Run -> Vercel (`app/main.py`, `vercel.json` maxDuration 60).
@@ -18,8 +18,9 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 - Task 6 [OPUS]: Step 0 calibration: embedding part is linear cosine -> 0-1, 0.55-0.90 both photos, 0.45-0.80 otherwise (regression test for the 0.634 text-vs-photo keys case). Capped promotion in `blend` (code >= 35, no veto/contradiction, rerank >= 85 -> exactly 40 "possible"). Matches upserted into `lf_matches` on GET matches (state never moves back; closed matches never rewritten; `cases` lists them). `app/flow.py` (status rules), `app/verify.py` (Gemini questions + scoring, leak filter, injection guard, word-overlap fallback), `app/claims.py` (start, answer, handoff, confirm-return; same 404 for wrong/other-party token), `app/notify.py`. Endpoints: `/api/matches/{id}/verification/start|answer`, `/handoff`, `/confirm-return`, `/api/items/{id}/notifications`. 59 tests pass. Live (gemini-2.5-flash, 2026-12-09): question generation 1.1-2.5 s; scoring 1.1-2.4 s (right answers 1.0, injection 0.0, wrong 0.0 with the code guard off); HTTP answer call 4-8.5 s (Supabase round trips); full flow found+lost report -> match -> injection fail -> wrong fail -> pass -> handoff both sides -> return by finder worked; no secret or contact in any pre-pass response. Test rows deleted afterwards. Honest caveats: the passing live run used 3 generic questions (stored under an earlier, stricter filter and reused by design); with the final filter, direct runs still often replace Gemini's questions with generic ones. No MATCH_FOUND fired live (true bottle pair capped at 54 by the "navy" vs "dark blue" colour check), so the match-created notification is only unit-tested. Notifications fire on `matched` (>=70, per SPEC), not on every stored `possible` match: user may overrule. Follow-up fix: without Gemini re-rank a pair is stored as `possible` at most (state never moves back, so a code-only `matched` would be permanent); 60 tests.
 
+- Task 7 [SONNET]: `DELETE /api/items/{id}` (204; wrong/other-party token 404, missing/short header 422; 5/min; cascades matches, attempts, notifications). Expiry: every read already filtered `expires_at > now`; now `delete_expired()` also purges on each report creation (request-time, no cron); FakeStorage filters expiry too. Attempt race closed: `Storage.claim_attempt` claims the slot before scoring (conditional UPDATE on the unfilled row, or INSERT guarded by new unique index on (match_id, attempt_no), applied to Supabase by hand); loser gets 409; claimed-but-unscored counts as failed. 63 tests pass. Live: DELETE 422/422/404/204/404, cascade confirmed, duplicate slot returns None; test rows removed, 12 seed rows left. Not done: purge only runs on report creation; concurrency tested on the fake store (not real Postgres under load).
+
 ## Remaining (see TASKS.md for done-when and tests)
-- 7 [SONNET] DELETE endpoint + retention (rest done in Task 6)
 - 8 [SONNET] frontend + accessibility
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft

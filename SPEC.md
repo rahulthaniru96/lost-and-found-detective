@@ -6,9 +6,9 @@ Problem statement (build exactly this, nothing outside it):
 Scoring (equal weight): Code Quality, Security, Efficiency, Testing, Accessibility, Problem Statement Alignment.
 
 ## Stack
-Python 3.12 + FastAPI, plain HTML/CSS/JS frontend served by FastAPI, SQLite (stdlib `sqlite3`) behind a small `storage` module, numpy cosine similarity for vector search, Gemini API (vision, structured JSON output, function calling), gemini-embedding-2 (image+text).
-Only external dependency: Gemini API via `GEMINI_API_KEY` (free AI Studio key). No cloud account needed to build, run or test.
-Deployment-agnostic and container-ready: Dockerfile, listens on `$PORT` (default 8080), all config from env vars (`GEMINI_API_KEY`, `GEMINI_MODEL`, `EMBED_MODEL`, `DATA_DIR` default `./data`), no hardcoded paths. Dev: `uvicorn` locally; tests with Gemini mocked. Final Cloud Run deploy (one command) only in Task 11; nothing else depends on it.
+Python 3.12 + FastAPI, plain HTML/CSS/JS frontend served by FastAPI (`static/`), Supabase Postgres behind a small `storage` module (`supabase` client, server-side only), numpy cosine similarity in Python for vector search, Gemini API (vision, structured JSON output, function calling), gemini-embedding-2 (image+text).
+External services: Gemini API (`GEMINI_API_KEY`, free AI Studio key) and Supabase Postgres (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, server-side only, never sent to the browser). Hosting: Vercel (Python serverless).
+Deployment: Vercel. FastAPI app is `app/main.py` exposing `app` (Vercel auto-detects it; no Dockerfile). `vercel.json` sets `functions: {"app/main.py": {"maxDuration": 60}}`. Static files stay in `static/` served via `StaticFiles` (Vercel promotes them to the CDN). Vercel filesystem is ephemeral and read-only: nothing is written to disk. All config from env vars: `GEMINI_API_KEY`, `GEMINI_MODEL`, `EMBED_MODEL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, optional `RETENTION_DAYS` (default 30). `.env.example` lists them; real values never committed. Dev: `uvicorn app.main:app` locally against a Supabase project; tests use an in-memory fake storage and mocked Gemini.
 Model names live in env vars (`GEMINI_MODEL`, `EMBED_MODEL`); verify current names against Google docs in Task 3/4 before first use. API key from env `GEMINI_API_KEY` only.
 Fake data only. No accounts or login.
 
@@ -24,13 +24,12 @@ Fake data only. No accounts or login.
 4. Claimant picks a match, clicks "Verify ownership": gets 3 questions generated from the finder's hidden details, answers them, max 3 attempts total.
 5. On pass: status becomes `verified`, finder and claimant get in-app notifications, handoff info (pickup location label + fake contact code) is revealed. Either side confirms `returned`.
 
-## Data model (SQLite, one table per collection; JSON columns for nested fields)
-- `items/{id}`: kind(`lost|found`), status(`reported|matched|verified|returned`), title, description, attributes{category,color,brand,material,distinguishing[]}, location{lat,lng,label}, event_time, image_path, embedding(JSON float list), hidden_details(found only; server-side only), token_hash, created_at.
-- `matches/{id}`: lost_id, found_id, score(0-100), reasons[], status(`proposed|verifying|verified|failed|returned`), created_at.
-- `verifications/{match_id}`: questions[{id,text,expected}] (`expected` server-side only), attempts, max_attempts=3, passed(bool).
-- `notifications/{id}`: item_id, text, created_at, read.
-Public item view = item minus `hidden_details`, `embedding`, `token_hash`.
-`storage.py` exposes a small interface (`save_item`, `get_item`, `list_items(kind)`, `save_match`, `get_match`, `update_match`, `save_verification`, `get_verification`, `add_notification`, `list_notifications`) so the backing store can be swapped later. Image files saved under `DATA_DIR/images`.
+## Data model (Supabase Postgres, 3 tables; schema in `db/schema.sql`, RLS on with no policies, accessed only via service key)
+- `items`: id, kind(`lost|found`), status(`reported|matched|verified|returned`), title, description, attributes jsonb{category,color,brand,material,distinguishing[]}, location jsonb{lat,lng,label}, event_time, image_b64 (client-resized, <= 2 MB cap server-side, EXIF stripped), embedding double precision[], hidden_details (found only; server-side only), contact (revealed only after verification), notifications jsonb[] (in-app), token_hash, created_at.
+- `matches`: id, lost_id, found_id, score(0-100), reasons jsonb, status(`proposed|verifying|verified|failed|returned`), questions jsonb[{id,text,expected}] (`expected` server-side only), created_at.
+- `verification_attempts`: id, match_id, answers jsonb, score, passed, created_at. Attempts counted from this table; max 3 then match locks (`failed`).
+Public item view = item minus `hidden_details`, `embedding`, `token_hash`, `contact`, `notifications`, `image_b64` (image served by `GET /api/items/{id}/image`).
+`storage.py` exposes a small interface (`save_item`, `get_item`, `list_items(kind)`, `delete_item`, `save_match`, `get_match`, `update_match`, `add_attempt`, `count_attempts`, `add_notification`, `list_notifications`) so callers never touch Supabase directly and tests can swap in an in-memory fake.
 
 ## API
 - `GET /healthz`
@@ -58,17 +57,17 @@ Privacy/legal: approximate location only; EXIF stripped from uploads; reports ex
 9. Handoff: reveal pickup label + contact code; both sides can mark `returned`.
 
 ## MVP vs cut
-MVP: everything above with in-app notifications, time filter, distance filter, simple clean accessible UI, rate limit, tests, Cloud Run deploy.
+MVP: everything above with in-app notifications, time filter, distance filter, simple clean accessible UI, rate limit, tests, Vercel deploy.
 Cut order if behind: 1) email notification (in-app only, already default), 2) frontend polish, 3) distance filter (keep time filter). Never cut deploy, tests, verification.
 Out of scope: accounts, chat, payments, admin, maps, real email/SMS, multi-language.
 
 ## Seed data
-12 fake items (6 lost, 6 found, 3 true pairs plus decoys) as `seed/items.json` with tiny images (<20 KB each). Loaded at startup when the DB is empty (container storage is ephemeral on Cloud Run).
+12 fake items (6 lost, 6 found, 3 true pairs plus decoys) as `seed/items.json` with tiny images (<20 KB each, labelled sample data). Auto-reseeded at startup when the `items` table is empty.
 
 ## Deployment and repo checklist
-- [ ] Local: `uvicorn app.main:app` works; `docker build` + `docker run -e PORT=8080` works.
-- [ ] Task 11 only: one command `gcloud run deploy --source . --allow-unauthenticated --set-env-vars GEMINI_API_KEY=...` (or Secret Manager); app binds `$PORT`.
-- [ ] Public URL opened in a private window works end to end. Known limit: SQLite on Cloud Run is per-instance and resets on restart (demo only; reseeds on start).
+- [ ] Local: `uvicorn app.main:app` works with `.env` loaded (Supabase + Gemini); `/healthz` OK.
+- [ ] Task 11 only: `vercel --prod` (env vars set in Vercel dashboard, never in repo); app is `app/main.py`.
+- [ ] Production URL opened in an incognito window works end to end. Known limits: serverless cold starts; rate-limit counters are per-instance (in-memory), so limits are approximate.
 - [ ] Repo public, single branch `main`, < 10 MB, `.gitignore` (venv, `.env`, `__pycache__`, creds), no secrets (grep for keys).
-- [ ] README: what, architecture, run, test, deploy, assumptions.
+- [ ] README: what, architecture, run, test, deploy, assumptions, and a "Google services used" section (Gemini API, gemini-embedding-2).
 - [ ] Tests pass (`pytest`), a11y checked by keyboard.

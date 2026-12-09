@@ -8,8 +8,8 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 - Switch model first if the label differs (see CLAUDE.md model routing rule).
 
 ## Completed
-- Task 0 [OPUS]: SPEC.md, CLAUDE.md, TASKS.md. Plan change: Firestore dropped for SQLite behind `storage.py` + numpy cosine; no GCP until Task 11 deploy.
-- Task 1 [SONNET]: FastAPI scaffold (`app/main.py`, `config.py`, `storage.py`), static index (lang, skip link, focus style), Dockerfile, .gitignore, requirements. 3 tests pass. Commit `833eb17` on local main (not pushed).
+- Task 0 [OPUS]: SPEC.md, CLAUDE.md, TASKS.md. Plan changes: Firestore -> SQLite -> Supabase Postgres behind `storage.py` + numpy cosine; Cloud Run -> Vercel (`app/main.py`, `vercel.json` maxDuration 60).
+- Task 1 [SONNET]: FastAPI scaffold (`app/main.py`, `config.py`, `storage.py`), static index (lang, skip link, focus style), SQLite storage skeleton, .gitignore, requirements. 3 tests pass. Commit `833eb17` on local main (not pushed).
 
 ## Remaining (see TASKS.md for done-when and tests)
 - 2 [HAIKU] seed data
@@ -21,15 +21,14 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 - 8 [SONNET] frontend + accessibility
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft
-- 11 [SONNET] final Cloud Run deploy, repo checks, submit
+- 11 [SONNET] final Vercel deploy, incognito check, repo checks, submit Attempt 1
 
 ## Standing rules added
 - CLAUDE.md now has Security/Privacy/Legal/Adversarial/Iteration rules applied in every task. TASKS.md 3,7,8,9,10,11 carry the matching 'Also:' lines (EXIF strip, delete endpoint + retention, privacy note + disclaimers, adversarial pass, LICENSE, PENDING.md).
 
 ## Known issues
-- Docker not installed on this machine: Dockerfile never build-tested (verify in Task 11).
-- Local Python 3.14, Dockerfile uses 3.12.
+- PLAN CHANGE (organizers confirmed any public link is accepted): Vercel instead of Cloud Run; Supabase Postgres instead of SQLite. Dockerfile/.dockerignore deleted. Current code (`app/storage.py` SQLite, `config.py` PORT/DATA_DIR) is still the old skeleton; swapped at the start of Task 3 (see TASKS.md "First:" line). `tests/test_health.py` storage test must be updated then.
 - Gemini model names not yet verified against current docs (Tasks 3/4).
-- SQLite on Cloud Run is ephemeral; reseeds on restart (demo only).
-- README.md is UTF-16; convert to UTF-8 in Task 10.
-- Nothing pushed to GitHub yet.
+- Rate-limit state is per serverless instance (approximate).
+- README is UTF-16, convert in Task 10. Nothing pushed to GitHub.
+- User must create: Supabase project + run `db/schema.sql` (written in Task 3), Vercel project env vars.

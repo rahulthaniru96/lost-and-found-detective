@@ -1,0 +1,53 @@
+# TASKS
+
+Tests (5-8 total) are written inside the tasks that add the code. Update PROGRESS.md after each task. Check the model label first (see CLAUDE.md).
+
+Cut order if behind: 1) email notification (in-app only), 2) frontend polish, 3) distance filter (keep time filter). Never cut the deploy, the tests, or the verification step.
+
+## 0. [OPUS] Spec, CLAUDE.md, TASKS.md (11:30-11:50)
+- Done when: SPEC.md, CLAUDE.md, TASKS.md, PROGRESS.md exist and user says go.
+- Test: None (review by user).
+
+## 1. [SONNET] Scaffold FastAPI + simple frontend + Dockerfile + .gitignore, container-ready (no gcloud, no cloud setup) (11:50-12:10)
+- Done when: `uvicorn` serves index page and `/healthz` locally; config from env (`PORT` default 8080, `DATA_DIR`, `GEMINI_*`); Dockerfile builds and runs on `$PORT`; `storage.py` (SQLite) skeleton in place.
+- Test: `pytest tests/test_health.py` (healthz 200, index served); `docker build` + `docker run -e PORT=8080` if Docker available.
+
+## 2. [HAIKU] Seed data: 12 fake items JSON plus tiny placeholder images, repo under 10 MB (12:10-12:15)
+- Done when: `seed/items.json` has 12 valid items (3 true pairs + decoys); `du -sh .git+tree` < 10 MB.
+- Test: `pytest tests/test_seed.py` (12 items, all validate against item model, image files exist).
+
+## 3. [SONNET] Report intake endpoint (lost/found) with validation, storage save, Gemini vision attributes (12:15-12:40)
+- Done when: POST /api/items stores item, returns id+token, attributes extracted; bad input gets 422; public GET hides hidden_details.
+- Test: `pytest tests/test_intake.py`: validation rejects bad input; public view never contains hidden_details (mocked Gemini, temp SQLite).
+
+## 4. [SONNET] Embeddings (gemini-embedding-2), numpy cosine similarity, top-K search with time and location filters (12:40-1:00)
+- Done when: one embedding stored per item; search returns top 5 opposite-kind items by cosine similarity after time (and distance) filters.
+- Test: `pytest tests/test_search.py`: cosine ranking, time filter and haversine filter on fixtures; one live smoke query with real key.
+
+## 5. [OPUS] Match re-rank: Gemini compares top candidates, returns score with reasons, thresholds (1:00-1:15)
+- Done when: Candidates get score+reasons via schema-validated JSON; >=70 matched, 40-69 possible, <40 dropped.
+- Test: `pytest tests/test_rerank.py`: threshold bucketing; malformed Gemini output handled safely.
+
+## 6. [OPUS] Ownership verification: questions from hidden details, never leak, score answers, limit attempts (1:15-1:35)
+- Done when: Questions served without answers; 3-attempt cap enforced; pass/fail scoring works; fallback if Gemini fails.
+- Test: `pytest tests/test_verify.py`: expected/hidden text absent from every response; attempt lock after 3; pass and fail cases.
+
+## 7. [SONNET] Notification and recovery handoff with status flow reported, matched, verified, returned (1:35-1:45)
+- Done when: Status transitions enforced; handoff blocked until verified; in-app notifications written to both sides.
+- Test: `pytest tests/test_flow.py`: illegal transitions rejected; handoff 403 before verified.
+
+## 8. [SONNET] Frontend: report forms, matches page, verification step, with accessibility (1:45-2:10)
+- Done when: Full flow works in browser locally using keyboard only; labels, alt text, focus, contrast OK.
+- Test: Manual keyboard walkthrough + `pytest tests/test_static.py` (every input has a label, every img has alt).
+
+## 9. [OPUS] Review pass: security, accessibility, efficiency, test gaps, then fix (2:10-2:30)
+- Done when: Findings listed and fixed; rate limit and token checks verified; no secrets in repo.
+- Test: Full `pytest`; `git grep -iE 'api[_-]?key|secret'` clean.
+
+## 10. [HAIKU] README, commit messages, LinkedIn post draft (2:30-2:40)
+- Done when: README covers what/architecture/run/test/deploy; post draft saved in `docs/`.
+- Test: Read-through; links valid.
+
+## 11. [SONNET] Final deploy, verify public URL in private window, repo checks, submit (2:40-3:00)
+- Done when: Latest build live; end-to-end flow works in a private window; repo public, one branch `main`, < 10 MB; submitted.
+- Test: Full `pytest`; `git branch -a` shows only main; `du -sh .git`; submission confirmed.

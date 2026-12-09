@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+data/
+.pytest_cache/
+*.db
+graphify-out/
+.claude/

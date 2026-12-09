@@ -164,9 +164,14 @@ class Storage:
         )
         return res.data
 
-    def insert_attempt(self, row: dict[str, Any]) -> str:
-        res = self._db.table("lf_verification_attempts").insert(row).execute()
-        return res.data[0]["id"]
+    def insert_attempt(self, row: dict[str, Any]) -> str | None:
+        """None if that (match_id, attempt_no) slot already exists (unique index)."""
+        try:
+            return self._db.table("lf_verification_attempts").insert(row).execute().data[0]["id"]
+        except APIError as exc:
+            if exc.code == "23505":  # unique_violation
+                return None
+            raise
 
     def claim_attempt(self, row: dict[str, Any], pending_id: str | None) -> str | None:
         """Atomically take the next attempt slot; None if a concurrent request got it first.
@@ -183,12 +188,7 @@ class Storage:
                 .execute()
             )
             return pending_id if res.data else None
-        try:
-            return table.insert(row).execute().data[0]["id"]
-        except APIError as exc:
-            if exc.code == "23505":  # unique_violation
-                return None
-            raise
+        return self.insert_attempt(row)
 
     def update_attempt(self, attempt_id: str, fields: dict[str, Any]) -> None:
         self._db.table("lf_verification_attempts").update(fields).eq("id", attempt_id).execute()

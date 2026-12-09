@@ -250,3 +250,18 @@ def test_expired_items_vanish_everywhere_and_are_purged(case):
     ]
     fake.delete_expired()
     assert ids["stranger"] not in [r["id"] for r in fake.rows]
+
+
+def test_double_start_race_returns_the_winners_questions_not_a_500(case, monkeypatch):
+    client, fake, _, _, tokens, mid = case
+    rival = {"match_id": mid, "questions": [{"question": "q", "expected": "e"}] * 3, "attempt_no": 1}
+    real_insert = fake.insert_attempt
+
+    def racing_insert(row):  # the rival start lands just before ours
+        real_insert(rival)
+        return real_insert(row)
+
+    monkeypatch.setattr(fake, "insert_attempt", racing_insert)
+    res = call(client, "POST", f"/api/matches/{mid}/verification/start", tokens["claimant"])
+    assert res.status_code == 200 and res.json()["questions"] == ["q", "q", "q"]
+    assert len(fake.attempts) == 1

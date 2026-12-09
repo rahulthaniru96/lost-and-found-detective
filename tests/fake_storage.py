@@ -91,7 +91,11 @@ class FakeStorage:
         rows = [dict(a) for a in self.attempts if a["match_id"] == match_id]
         return sorted(rows, key=lambda a: a["attempt_no"])
 
-    def insert_attempt(self, row: dict[str, Any]) -> str:
+    def insert_attempt(self, row: dict[str, Any]) -> str | None:
+        if any(
+            a["match_id"] == row["match_id"] and a["attempt_no"] == row["attempt_no"] for a in self.attempts
+        ):
+            return None  # mirrors the unique index
         self.attempts.append({"answers": None, "passed": None, **row, "id": str(uuid.uuid4())})
         return self.attempts[-1]["id"]
 
@@ -103,11 +107,6 @@ class FakeStorage:
                     return None
                 held["answers"] = row["answers"]
                 return pending_id
-            if any(
-                a["match_id"] == row["match_id"] and a["attempt_no"] == row["attempt_no"]
-                for a in self.attempts
-            ):
-                return None
             return self.insert_attempt(row)
 
     def update_attempt(self, attempt_id: str, fields: dict[str, Any]) -> None:

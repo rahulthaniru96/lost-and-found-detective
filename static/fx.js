@@ -17,12 +17,19 @@
   if (!ready) { window.FX = noop; return; }
   gsap.registerPlugin(ScrollTrigger);
 
-  // ---- smooth scroll: desktop pointer only; Tab focus and anchors stay native ----------------
-  if (finePointer && window.Lenis) {
-    lenis = new Lenis({ prevent: (node) => node.closest?.("textarea, select, input, [data-lenis-prevent]") });
-    lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
-    gsap.ticker.lagSmoothing(0);
+  // ---- smooth scroll: desktop pointer only, and never on pages with a form (native scroll there) ----
+  const lenisTick = (t) => lenis?.raf(t * 1000);
+  function smooth(on) {
+    if (on && !lenis && finePointer && window.Lenis) {
+      lenis = new Lenis();
+      lenis.on("scroll", ScrollTrigger.update);
+      gsap.ticker.add(lenisTick);
+      gsap.ticker.lagSmoothing(0);
+    } else if (!on && lenis) {
+      gsap.ticker.remove(lenisTick);
+      lenis.destroy();
+      lenis = null;
+    }
   }
 
   // ---- preloader: first visit only, about 1.1 s ------------------------------------------------
@@ -200,6 +207,7 @@ void main(){
     cleanups.forEach((fn) => fn());
     cleanups = [];
     ScrollTrigger.getAll().forEach((st) => st.kill());
+    smooth(!root.querySelector("form"));
 
     if (pendingWipe) {
       pendingWipe = false;

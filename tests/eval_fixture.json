@@ -1,0 +1,692 @@
+{
+ "_note": "Synthetic evaluation fixture. Every item, name and detail is invented; no real people's data. ID cards are mock cards marked SPECIMEN. 'vision' holds what the mocked Gemini vision step returns for the item.",
+ "items": {
+  "p1_lost": {
+   "kind": "lost",
+   "title": "Brown leather bifold wallet",
+   "description": "Lost my brown leather bifold wallet with worn corners near the main gate.",
+   "category": "wallet",
+   "vision": {
+    "color": "brown",
+    "brand": "",
+    "distinguishing": [
+     "worn corners",
+     "bifold"
+    ]
+   },
+   "location_text": "Main gate",
+   "lat": 12.9701,
+   "lng": 77.5901,
+   "hours_ago": 48
+  },
+  "p1_found": {
+   "kind": "found",
+   "title": "Brown bifold wallet",
+   "description": "Brown leather bifold wallet with worn corners found on a bench by the main gate.",
+   "category": "wallet",
+   "vision": {
+    "color": "brown",
+    "brand": "",
+    "distinguishing": [
+     "worn corners",
+     "bifold"
+    ]
+   },
+   "location_text": "Main gate bench",
+   "lat": 12.9703,
+   "lng": 77.5902,
+   "hours_ago": 30,
+   "hidden_details": "a laminated library card for A. Sample and a folded fifty rupee note in the coin pocket"
+  },
+  "p2_lost": {
+   "kind": "lost",
+   "title": "Three keys on red keyring",
+   "description": "Bunch of three keys on a red bottle-opener keyring, one key has a blue rubber cap.",
+   "category": "keys",
+   "vision": {
+    "color": "red",
+    "brand": "",
+    "distinguishing": [
+     "bottle-opener keyring",
+     "blue rubber cap"
+    ]
+   },
+   "location_text": "Canteen",
+   "lat": 12.9712,
+   "lng": 77.5915,
+   "hours_ago": 40
+  },
+  "p2_found": {
+   "kind": "found",
+   "title": "Keys with red bottle-opener keyring",
+   "description": "Three keys on a red bottle-opener keyring, one with a blue rubber cap, found under a canteen table.",
+   "category": "keys",
+   "vision": {
+    "color": "red",
+    "brand": "",
+    "distinguishing": [
+     "bottle-opener keyring",
+     "blue rubber cap"
+    ]
+   },
+   "location_text": "Canteen",
+   "lat": 12.9713,
+   "lng": 77.5916,
+   "hours_ago": 20,
+   "hidden_details": "the smallest key is stamped 47B and has a scratch shaped like a cross"
+  },
+  "p3_lost": {
+   "kind": "lost",
+   "title": "Blue phone in clear case",
+   "description": "Blue phone in a clear case with a cracked top corner, lost in the library reading room.",
+   "category": "phone",
+   "vision": {
+    "color": "blue",
+    "brand": "",
+    "distinguishing": [
+     "clear case",
+     "cracked top corner"
+    ]
+   },
+   "location_text": "Library",
+   "lat": 12.9725,
+   "lng": 77.589,
+   "hours_ago": 36
+  },
+  "p3_found": {
+   "kind": "found",
+   "title": "Blue phone, clear case",
+   "description": "Blue phone in a clear case, top corner cracked, left in the library reading room.",
+   "category": "phone",
+   "vision": {
+    "color": "blue",
+    "brand": "",
+    "distinguishing": [
+     "clear case",
+     "cracked top corner"
+    ]
+   },
+   "location_text": "Library reading room",
+   "lat": 12.9726,
+   "lng": 77.5891,
+   "hours_ago": 30,
+   "hidden_details": "lock screen shows a photo of a sunflower field and a sticker of a paper plane inside the case"
+  },
+  "p4_lost": {
+   "kind": "lost",
+   "title": "White earbuds case",
+   "description": "White earbuds charging case with a small dent on the lid, lost at the sports ground.",
+   "category": "earbuds",
+   "vision": {
+    "color": "white",
+    "brand": "",
+    "distinguishing": [
+     "dent on lid"
+    ]
+   },
+   "location_text": "Sports ground",
+   "lat": 12.969,
+   "lng": 77.593,
+   "hours_ago": 30
+  },
+  "p4_found": {
+   "kind": "found",
+   "title": "White earbuds case with dent",
+   "description": "White earbuds charging case, small dent on the lid, found by the sports ground stands.",
+   "category": "earbuds",
+   "vision": {
+    "color": "white",
+    "brand": "",
+    "distinguishing": [
+     "dent on lid"
+    ]
+   },
+   "location_text": "Sports ground stands",
+   "lat": 12.9691,
+   "lng": 77.5931,
+   "hours_ago": 25,
+   "hidden_details": "the left earbud is missing its silicone tip and the case has initials QZ written inside in marker"
+  },
+  "p5_lost": {
+   "kind": "lost",
+   "title": "Matte green steel water bottle",
+   "description": "Matte green steel water bottle with a bamboo lid, lost in lecture hall 3.",
+   "category": "water bottle",
+   "vision": {
+    "color": "green",
+    "brand": "",
+    "distinguishing": [
+     "bamboo lid",
+     "matte finish"
+    ]
+   },
+   "location_text": "Lecture hall 3",
+   "lat": 12.973,
+   "lng": 77.592,
+   "hours_ago": 50
+  },
+  "p5_found": {
+   "kind": "found",
+   "title": "Green steel bottle, bamboo lid",
+   "description": "Matte green steel water bottle with a bamboo lid found in lecture hall 3.",
+   "category": "water bottle",
+   "vision": {
+    "color": "green",
+    "brand": "",
+    "distinguishing": [
+     "bamboo lid",
+     "matte finish"
+    ]
+   },
+   "location_text": "Lecture hall 3",
+   "lat": 12.9731,
+   "lng": 77.5921,
+   "hours_ago": 44,
+   "hidden_details": "a dent near the base and a faded mountain sticker on the bottom"
+  },
+  "p6_lost": {
+   "kind": "lost",
+   "title": "Black 65W laptop charger",
+   "description": "Black 65W laptop charger brick with a frayed cable near the plug, left in the computer lab.",
+   "category": "laptop charger",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "frayed cable near plug",
+     "65W"
+    ]
+   },
+   "location_text": "Computer lab",
+   "lat": 12.974,
+   "lng": 77.59,
+   "hours_ago": 26
+  },
+  "p6_found": {
+   "kind": "found",
+   "title": "Laptop charger with frayed cable",
+   "description": "Black 65W laptop charger, cable frayed near the plug, found in the computer lab.",
+   "category": "laptop charger",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "frayed cable near plug",
+     "65W"
+    ]
+   },
+   "location_text": "Computer lab",
+   "lat": 12.9741,
+   "lng": 77.5901,
+   "hours_ago": 22,
+   "hidden_details": "electrical tape wrapped twice around the cable with the letters LAB2 written on it"
+  },
+  "p7_lost": {
+   "kind": "lost",
+   "title": "Yellow compact umbrella",
+   "description": "Yellow compact umbrella with a curved plastic handle, lost at the bus stop.",
+   "category": "umbrella",
+   "vision": {
+    "color": "yellow",
+    "brand": "",
+    "distinguishing": [
+     "curved plastic handle",
+     "compact"
+    ]
+   },
+   "location_text": "Bus stop",
+   "lat": 12.968,
+   "lng": 77.588,
+   "hours_ago": 60
+  },
+  "p7_found": {
+   "kind": "found",
+   "title": "Yellow umbrella, curved handle",
+   "description": "Yellow compact umbrella with a curved plastic handle found at the bus stop shelter.",
+   "category": "umbrella",
+   "vision": {
+    "color": "yellow",
+    "brand": "",
+    "distinguishing": [
+     "curved plastic handle",
+     "compact"
+    ]
+   },
+   "location_text": "Bus stop shelter",
+   "lat": 12.9681,
+   "lng": 77.5881,
+   "hours_ago": 50,
+   "hidden_details": "one rib is bent and there is a small hole patched with green tape"
+  },
+  "p8_lost": {
+   "kind": "lost",
+   "title": "Grey canvas backpack",
+   "description": "Grey canvas backpack with two front pockets and a broken zip pull, lost near the auditorium.",
+   "category": "bag",
+   "vision": {
+    "color": "grey",
+    "brand": "",
+    "distinguishing": [
+     "two front pockets",
+     "broken zip pull"
+    ]
+   },
+   "location_text": "Auditorium",
+   "lat": 12.975,
+   "lng": 77.594,
+   "hours_ago": 33
+  },
+  "p8_found": {
+   "kind": "found",
+   "title": "Grey backpack, broken zip pull",
+   "description": "Grey canvas backpack, two front pockets, one broken zip pull, found outside the auditorium.",
+   "category": "bag",
+   "vision": {
+    "color": "grey",
+    "brand": "",
+    "distinguishing": [
+     "two front pockets",
+     "broken zip pull"
+    ]
+   },
+   "location_text": "Auditorium entrance",
+   "lat": 12.9751,
+   "lng": 77.5941,
+   "hours_ago": 28,
+   "hidden_details": "a geometry box and a notebook titled Physics Lab Record inside the main pocket"
+  },
+  "t1_lost": {
+   "kind": "lost",
+   "title": "Black folding umbrella",
+   "description": "Black folding umbrella with a wooden handle, lost near the admin block.",
+   "category": "umbrella",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "wooden handle",
+     "folding"
+    ]
+   },
+   "location_text": "Admin block",
+   "lat": 12.976,
+   "lng": 77.587,
+   "hours_ago": 30
+  },
+  "t1_found_a": {
+   "kind": "found",
+   "title": "Black folding umbrella",
+   "description": "Black folding umbrella with a wooden handle found near the admin block.",
+   "category": "umbrella",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "wooden handle",
+     "folding"
+    ]
+   },
+   "location_text": "Admin block",
+   "lat": 12.976,
+   "lng": 77.587,
+   "hours_ago": 20,
+   "hidden_details": "a brass band on the handle"
+  },
+  "t1_found_b": {
+   "kind": "found",
+   "title": "Black folding umbrella",
+   "description": "Black folding umbrella with a wooden handle found by the admin block.",
+   "category": "umbrella",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "wooden handle",
+     "folding"
+    ]
+   },
+   "location_text": "Admin block",
+   "lat": 12.976,
+   "lng": 77.587,
+   "hours_ago": 20,
+   "hidden_details": "a torn velcro strap"
+  },
+  "t2_lost": {
+   "kind": "lost",
+   "title": "Navy hoodie size M",
+   "description": "Plain navy hoodie size M with a front pocket, lost in the gym changing room.",
+   "category": "clothing",
+   "vision": {
+    "color": "navy",
+    "brand": "",
+    "distinguishing": [
+     "front pocket",
+     "size M"
+    ]
+   },
+   "location_text": "Gym",
+   "lat": 12.967,
+   "lng": 77.595,
+   "hours_ago": 30
+  },
+  "t2_found_a": {
+   "kind": "found",
+   "title": "Navy hoodie",
+   "description": "Plain navy hoodie size M with a front pocket found in the gym changing room.",
+   "category": "clothing",
+   "vision": {
+    "color": "navy",
+    "brand": "",
+    "distinguishing": [
+     "front pocket",
+     "size M"
+    ]
+   },
+   "location_text": "Gym",
+   "lat": 12.967,
+   "lng": 77.595,
+   "hours_ago": 20,
+   "hidden_details": "a bus pass in the front pocket"
+  },
+  "t2_found_b": {
+   "kind": "found",
+   "title": "Navy hoodie",
+   "description": "Plain navy hoodie size M with a front pocket, found in the gym changing room.",
+   "category": "clothing",
+   "vision": {
+    "color": "navy",
+    "brand": "",
+    "distinguishing": [
+     "front pocket",
+     "size M"
+    ]
+   },
+   "location_text": "Gym",
+   "lat": 12.967,
+   "lng": 77.595,
+   "hours_ago": 20,
+   "hidden_details": "paint stain on the left cuff"
+  },
+  "t3_lost": {
+   "kind": "lost",
+   "title": "Silver steel water bottle",
+   "description": "Silver steel water bottle with a black screw cap, lost in the chemistry lab.",
+   "category": "water bottle",
+   "vision": {
+    "color": "silver",
+    "brand": "",
+    "distinguishing": [
+     "black screw cap"
+    ]
+   },
+   "location_text": "Chemistry lab",
+   "lat": 12.9735,
+   "lng": 77.596,
+   "hours_ago": 30
+  },
+  "t3_found_a": {
+   "kind": "found",
+   "title": "Silver steel bottle",
+   "description": "Silver steel water bottle with a black screw cap found in the chemistry lab.",
+   "category": "water bottle",
+   "vision": {
+    "color": "silver",
+    "brand": "",
+    "distinguishing": [
+     "black screw cap"
+    ]
+   },
+   "location_text": "Chemistry lab",
+   "lat": 12.9735,
+   "lng": 77.596,
+   "hours_ago": 20,
+   "hidden_details": "a scratched name tag on the base"
+  },
+  "t3_found_b": {
+   "kind": "found",
+   "title": "Silver steel bottle",
+   "description": "Silver steel water bottle with a black screw cap, found in the chemistry lab.",
+   "category": "water bottle",
+   "vision": {
+    "color": "silver",
+    "brand": "",
+    "distinguishing": [
+     "black screw cap"
+    ]
+   },
+   "location_text": "Chemistry lab",
+   "lat": 12.9735,
+   "lng": 77.596,
+   "hours_ago": 20,
+   "hidden_details": "a dent on the cap"
+  },
+  "n1_lost": {
+   "kind": "lost",
+   "title": "Gold ring with green stone",
+   "description": "Thin gold ring with a small green stone, lost in the washroom near the library.",
+   "category": "jewellery",
+   "vision": {
+    "color": "gold",
+    "brand": "",
+    "distinguishing": [
+     "green stone"
+    ]
+   },
+   "location_text": "Library washroom",
+   "lat": 12.9724,
+   "lng": 77.5889,
+   "hours_ago": 30
+  },
+  "n2_lost": {
+   "kind": "lost",
+   "title": "Red cycling helmet",
+   "description": "Red cycling helmet with a cracked visor, lost at the bicycle stand.",
+   "category": "other",
+   "vision": {
+    "color": "red",
+    "brand": "",
+    "distinguishing": [
+     "cracked visor"
+    ]
+   },
+   "location_text": "Bicycle stand",
+   "lat": 12.97,
+   "lng": 77.59,
+   "hours_ago": 30
+  },
+  "n3_lost": {
+   "kind": "lost",
+   "title": "Black phone in leather flip cover",
+   "description": "Black phone in a brown leather flip cover with a card slot, lost on the shuttle bus.",
+   "category": "phone",
+   "vision": {
+    "color": "black",
+    "brand": "",
+    "distinguishing": [
+     "leather flip cover",
+     "card slot"
+    ]
+   },
+   "location_text": "Shuttle bus",
+   "lat": 12.965,
+   "lng": 77.6,
+   "hours_ago": 30
+  },
+  "x1_lost": {
+   "kind": "lost",
+   "title": "Student ID card on blue lanyard",
+   "description": "Lost my student ID card on a blue lanyard near the exam hall.",
+   "category": "ID card",
+   "vision": {
+    "color": "blue",
+    "brand": "",
+    "distinguishing": [
+     "blue lanyard"
+    ]
+   },
+   "location_text": "Exam hall",
+   "lat": 12.9745,
+   "lng": 77.5925,
+   "hours_ago": 30
+  },
+  "x1_found": {
+   "kind": "found",
+   "title": "Student ID card on blue lanyard",
+   "description": "Student ID card marked SPECIMEN on a blue lanyard found near the exam hall.",
+   "category": "ID card",
+   "vision": {
+    "color": "blue",
+    "brand": "",
+    "distinguishing": [
+     "blue lanyard"
+    ],
+    "contains_pii": true
+   },
+   "location_text": "Exam hall",
+   "lat": 12.9745,
+   "lng": 77.5925,
+   "hours_ago": 20,
+   "hidden_details": "the card holder has a library sticker on the back"
+  },
+  "x2_lost": {
+   "kind": "lost",
+   "title": "Staff ID card in clear sleeve",
+   "description": "Staff ID card in a clear plastic sleeve, lost in the staff room.",
+   "category": "ID card",
+   "vision": {
+    "color": "white",
+    "brand": "",
+    "distinguishing": [
+     "clear plastic sleeve"
+    ]
+   },
+   "location_text": "Staff room",
+   "lat": 12.9755,
+   "lng": 77.5905,
+   "hours_ago": 30
+  },
+  "x2_found": {
+   "kind": "found",
+   "title": "Staff ID card in clear sleeve",
+   "description": "Staff ID card marked SPECIMEN in a clear plastic sleeve found in the staff room.",
+   "category": "ID card",
+   "vision": {
+    "color": "white",
+    "brand": "",
+    "distinguishing": [
+     "clear plastic sleeve"
+    ],
+    "contains_pii": true
+   },
+   "location_text": "Staff room",
+   "lat": 12.9755,
+   "lng": 77.5905,
+   "hours_ago": 20,
+   "hidden_details": "a bent corner and a parking token tucked in the sleeve"
+  }
+ },
+ "cases": {
+  "true_pairs": [
+   [
+    "p1_lost",
+    "p1_found"
+   ],
+   [
+    "p2_lost",
+    "p2_found"
+   ],
+   [
+    "p3_lost",
+    "p3_found"
+   ],
+   [
+    "p4_lost",
+    "p4_found"
+   ],
+   [
+    "p5_lost",
+    "p5_found"
+   ],
+   [
+    "p6_lost",
+    "p6_found"
+   ],
+   [
+    "p7_lost",
+    "p7_found"
+   ],
+   [
+    "p8_lost",
+    "p8_found"
+   ]
+  ],
+  "twins": [
+   [
+    "t1_lost",
+    "t1_found_a",
+    "t1_found_b"
+   ],
+   [
+    "t2_lost",
+    "t2_found_a",
+    "t2_found_b"
+   ],
+   [
+    "t3_lost",
+    "t3_found_a",
+    "t3_found_b"
+   ]
+  ],
+  "no_match": [
+   "n1_lost",
+   "n2_lost",
+   "n3_lost"
+  ],
+  "pii": [
+   [
+    "x1_lost",
+    "x1_found"
+   ],
+   [
+    "x2_lost",
+    "x2_found"
+   ]
+  ],
+  "fraud_claims": [
+   {
+    "found": "p1_found",
+    "answers": [
+     "It is a brown leather bifold wallet",
+     "Worn corners on the leather",
+     "Bifold with worn corners"
+    ]
+   },
+   {
+    "found": "p5_found",
+    "answers": [
+     "Matte green steel water bottle",
+     "It has a bamboo lid",
+     "The finish is matte green"
+    ]
+   }
+  ],
+  "owner_claims_control": [
+   {
+    "found": "p1_found",
+    "answers": [
+     "a laminated library card for A. Sample and a folded fifty rupee note in the coin pocket",
+     "a laminated library card for A. Sample and a folded fifty rupee note in the coin pocket",
+     "a laminated library card for A. Sample and a folded fifty rupee note in the coin pocket"
+    ]
+   },
+   {
+    "found": "p5_found",
+    "answers": [
+     "a dent near the base and a faded mountain sticker on the bottom",
+     "a dent near the base and a faded mountain sticker on the bottom",
+     "a dent near the base and a faded mountain sticker on the bottom"
+    ]
+   }
+  ]
+ }
+}

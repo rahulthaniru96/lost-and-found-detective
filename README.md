@@ -68,10 +68,36 @@ All items currently in the app besides real test reports are **sample data**: fa
 demonstration. Names, places and contacts are invented. This is a demo, not a real recovery service, and it
 does not guarantee that any item is returned.
 
+## Measured, not claimed
+Reproduce with `python -m tests.eval_matching` (no network, no keys, deterministic). Fixture: `tests/eval_fixture.json`,
+18 synthetic cases, all invented (mock ID cards are marked SPECIMEN): 8 true lost/found pairs, 3 near-identical twin
+pairs, 3 lost reports with no true match, 2 PII items, 2 fraudulent claims written only from the public summary.
+
+| Metric | Result | Rate |
+|---|---|---|
+| Top-1 hit rate (true pairs) | 8/8 | 100% |
+| Abstention accuracy (no true match) | 3/3 | 100% |
+| Twin-alert rate (near-identical pairs) | 3/3 | 100% |
+| PII catch rate (photo + match view withheld) | 2/2 | 100% |
+| False-claim acceptance (lower is better) | 0/2 | 0% |
+| Control: owner stating the hidden detail accepted | 2/2 | 100% |
+
+How to read this honestly:
+- Gemini is mocked. Re-rank and answer grading are switched off, so the code-only fallbacks run (as when Gemini is
+  down), and embeddings are a word-hash stand-in. It measures the real search, scoring, supervisor, PII handling
+  and verification code, not Gemini's embedding or grading quality.
+- The fixture is small and was written by us; lost and found descriptions share most of their wording, so 100%
+  here is a regression check of the logic, not an accuracy claim. Without the re-rank, strong pairs are reported as
+  "medium" (the supervisor caps code-only confidence), which is by design.
+- PII "catch" assumes the vision step flagged the item (the mock returns the fixture's flag); what is measured is
+  that a flagged item's photo is never served and its match card shows only a placeholder.
+- Fraud claims are graded by the word-overlap fallback against the hidden detail; the control row shows the same
+  grader accepts an owner who states that detail.
+
 ## Limitations — what breaks first
 - The scoring constants in `app/scoring.py` and the confidence-band thresholds in `app/supervisor.py` are
-  starting guesses tuned by eye on a handful of sample items, not a labelled evaluation set. No precision/recall
-  numbers are claimed because none have been measured yet.
+  starting guesses tuned by eye on a handful of sample items, not a labelled evaluation set. The only measured numbers are
+  the small synthetic fixture above.
 - Twin-alert questions are only as good as the attributes the reporter actually gave; a vague report yields the
   generic fallback question.
 - No automated defense against a claimant studying the public listing and guessing hidden details beyond the

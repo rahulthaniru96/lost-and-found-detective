@@ -23,6 +23,9 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 - 10 [HAIKU] README, LinkedIn draft
 - 11 [SONNET] final Cloud Run deploy, repo checks, submit
 
+## Standing rules added
+- CLAUDE.md now has Security/Privacy/Legal/Adversarial/Iteration rules applied in every task. TASKS.md 3,7,8,9,10,11 carry the matching 'Also:' lines (EXIF strip, delete endpoint + retention, privacy note + disclaimers, adversarial pass, LICENSE, PENDING.md).
+
 ## Known issues
 - Docker not installed on this machine: Dockerfile never build-tested (verify in Task 11).
 - Local Python 3.14, Dockerfile uses 3.12.

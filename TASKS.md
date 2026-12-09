@@ -19,6 +19,7 @@ Cut order if behind: 1) email notification (in-app only), 2) frontend polish, 3)
 ## 3. [SONNET] Report intake endpoint (lost/found) with validation, storage save, Gemini vision attributes (12:15-12:40)
 - Done when: POST /api/items stores item, returns id+token, attributes extracted; bad input gets 422; public GET hides hidden_details.
 - Test: `pytest tests/test_intake.py`: validation rejects bad input; public view never contains hidden_details (mocked Gemini, temp SQLite).
+- Also: strip EXIF (incl. GPS) from images, MIME/size limits, sanitised logging, parameterised SQL (CLAUDE.md security rules).
 
 ## 4. [SONNET] Embeddings (gemini-embedding-2), numpy cosine similarity, top-K search with time and location filters (12:40-1:00)
 - Done when: one embedding stored per item; search returns top 5 opposite-kind items by cosine similarity after time (and distance) filters.
@@ -35,19 +36,24 @@ Cut order if behind: 1) email notification (in-app only), 2) frontend polish, 3)
 ## 7. [SONNET] Notification and recovery handoff with status flow reported, matched, verified, returned (1:35-1:45)
 - Done when: Status transitions enforced; handoff blocked until verified; in-app notifications written to both sides.
 - Test: `pytest tests/test_flow.py`: illegal transitions rejected; handoff 403 before verified.
+- Also: `DELETE /api/items/{id}` with manage token; expire reports after `RETENTION_DAYS`; contact details only in handoff after verification.
 
 ## 8. [SONNET] Frontend: report forms, matches page, verification step, with accessibility (1:45-2:10)
 - Done when: Full flow works in browser locally using keyboard only; labels, alt text, focus, contrast OK.
 - Test: Manual keyboard walkthrough + `pytest tests/test_static.py` (every input has a label, every img has alt).
+- Also: privacy note on report form, sample-data label, not-a-recovery-service disclaimer, short Terms/Privacy section, `textContent` only, no external fonts/CDNs.
 
 ## 9. [OPUS] Review pass: security, accessibility, efficiency, test gaps, then fix (2:10-2:30)
 - Done when: Findings listed and fixed; rate limit and token checks verified; no secrets in repo.
 - Test: Full `pytest`; `git grep -iE 'api[_-]?key|secret'` clean.
+- Also: adversarial pass per CLAUDE.md (8 attacks, each marked blocked/not with proving test); every fix names a specific defect, re-run module tests.
 
 ## 10. [HAIKU] README, commit messages, LinkedIn post draft (2:30-2:40)
 - Done when: README covers what/architecture/run/test/deploy; post draft saved in `docs/`.
 - Test: Read-through; links valid.
+- Also: `LICENSE` file added.
 
 ## 11. [SONNET] Final deploy, verify public URL in private window, repo checks, submit (2:40-3:00)
 - Done when: Latest build live; end-to-end flow works in a private window; repo public, one branch `main`, < 10 MB; submitted.
 - Test: Full `pytest`; `git branch -a` shows only main; `du -sh .git`; submission confirmed.
+- Also: write `PENDING.md` (not done, known limitations, unverified). Do not call unfinished work complete.

@@ -42,6 +42,8 @@ Public item view = item minus `hidden_details`, `embedding`, `token_hash`.
 - `GET /api/matches/{id}/handoff` (token, only if verified).
 - `POST /api/matches/{id}/return` (token) -> status `returned`.
 - `GET /api/items/{id}/notifications` (token).
+- `DELETE /api/items/{id}` (token) deletes the report and its image (privacy).
+Privacy/legal: approximate location only; EXIF stripped from uploads; reports expire after `RETENTION_DAYS` (env, default 30); privacy note on report form; contact details released only in `handoff` after verification; sample-data and not-a-recovery-service disclaimers in UI; `LICENSE` file and short Terms/Privacy section. See CLAUDE.md security rules.
 - Rate limit (per IP) on all POSTs; stricter on verify/answer.
 
 ## Agent workflow

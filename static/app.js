@@ -85,7 +85,7 @@ function photo(item) {
   }
   const label = item.is_sample ? `Generated sample image of ${item.title}` : `Photo of ${item.title}`;
   const img = h("img", { class: "photo", src: `/api/items/${item.id}/image`, alt: label, width: 320 });
-  img.addEventListener("error", () => img.replaceWith(h("p", { class: "meta" }, "No photo for this item.")));
+  img.addEventListener("error", () => img.replaceWith(h("p", { class: "no-photo mono" }, "No photo")));
   return img;
 }
 
@@ -93,7 +93,7 @@ function thumb(item) {
   if (item.attributes?.contains_pii) return h("p", { class: "thumb-none" }, "Photo routed to the office: it may show personal data.");
   const label = item.is_sample ? `Generated sample image of ${item.title}` : `Photo of ${item.title}`;
   const img = h("img", { class: "thumb", src: `/api/items/${item.id}/image`, alt: label, loading: "lazy", width: 400, height: 300 });
-  img.addEventListener("error", () => img.replaceWith(h("p", { class: "thumb-none" }, "No photo for this item.")));
+  img.addEventListener("error", () => img.replaceWith(h("p", { class: "no-photo mono" }, "No photo")));
   return img;
 }
 
@@ -320,6 +320,8 @@ function caseAction(own, matchId, state, claimant) {
   return claimant ? link("verify", "Verify that this is mine") : h("p", { class: "meta" }, "Waiting for the owner to verify. You will see pickup details once they do.");
 }
 
+const lockedNote = () => h("p", { class: "notice" }, "Verification is locked for this match after 3 unsuccessful attempts. If this is your item, contact the place where it was found.");
+
 async function verify(matchId, itemId) {
   const own = saved(itemId);
   if (!own) return page("Verify ownership", h("p", {}, "Open this from the report you filed in this browser."));
@@ -340,9 +342,13 @@ async function verify(matchId, itemId) {
         return page("Ownership verified", h("p", {}, "Thank you. You can now see how to collect your item."), h("a", { class: "button", href: `#/handoff/${matchId}/${itemId}` }, "Pickup details"));
       }
       left.textContent = `Attempts left: ${r.attempts_left}`;
+      if (!r.attempts_left) form.replaceWith(lockedNote());
       fail(r.attempts_left ? `Those answers did not verify ownership. Attempts left: ${r.attempts_left}.` : "Those answers did not verify ownership, and this match is now locked.");
       if (r.attempts_left) button.disabled = false;
-    } catch (e) { fail(e.message); button.disabled = e.status === 423; }
+    } catch (e) {
+      fail(e.message);
+      if (e.status === 423) form.replaceWith(lockedNote()); else button.disabled = false;
+    }
   });
   page("Verify ownership", h("div", { class: "calm" }, h("p", { class: "lede" }, "Answer these questions about the item. Only the real owner should be able to."), form));
 }

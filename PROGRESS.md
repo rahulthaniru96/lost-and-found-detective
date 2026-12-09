@@ -27,6 +27,8 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 - Job B (premium UI): case-file theme (paper/ink/safelight red, Instrument Serif / Inter Tight / JetBrains Mono self-hosted woff2), `static/fx.js` (preloader counter -> panel lift on first visit, word rise on h1, scramble/decode on match band and handover code with sr-only final text, magnetic CTAs, marquee reacting to scroll velocity, clip-path card reveals and line-draw rules, 300 ms route wipe, Lenis on fine pointers, raw WebGL hero with paper grain + red scanner lens, DPR <= 1.5, paused off-screen/hidden, skipped on small/low-core/save-data). Everything off under prefers-reduced-motion (FX becomes a no-op; CSS kills animations). Home: hero with live counts from /api/items, marquee, case-file cards with thumbnails. Report: two columns with "How it works". New routes `#/report/lost|found`. Skip link fixed (non-route hashes ignored). Status messages are a fixed toast that clears after 6 s. Added JS+fonts+grain: 265 KB. Checked in headless Chrome at 1280 and 390 (screenshots), reduced motion (no Lenis, no WebGL, no splitting), full click-through (found, lost, Strong match, verify, handoff code, mark returned). No JS errors or CSP violations; only expected network 404s for items without a photo and a 409 on revisiting a verified match.
 
+- Job C: ids stripped from Gemini rerank reasons/differences before display (`_shown` in app/rerank.py, test added); verification form replaced by a locked notice when attempts reach 0 or on 423; cards and item page show plain "No photo" text instead of the dashed box. 75 tests pass.
+
 ## Remaining (see TASKS.md for done-when and tests)
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft

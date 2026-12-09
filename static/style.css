@@ -159,3 +159,4 @@ code { font-family: var(--mono); word-break: break-all; background: var(--paper-
 
 .filters { display: grid; gap: 0 1.25rem; }
 @media (min-width: 700px) { .filters { grid-template-columns: 2fr 1fr; } }
+.no-photo { margin: .5rem 0; color: var(--muted); }

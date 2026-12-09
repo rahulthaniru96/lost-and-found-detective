@@ -3,6 +3,7 @@ schema-validated, capped, cleaned, and it can only lower the code's score, never
 
 import json
 import logging
+import re
 import time
 from typing import Any, Literal
 
@@ -18,6 +19,17 @@ log = logging.getLogger(__name__)
 MAX_TURNS = 3
 DEADLINE_S = 40.0  # stays under Vercel's 60 s function limit
 DET_WEIGHT = 0.6
+# Internal ids Gemini may echo ("candidate 6f11fddd"): full UUIDs, or hex runs with letters and digits.
+_IDS = re.compile(
+    r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{6,}\b", re.I
+)
+
+
+def _shown(text: str, max_len: int) -> str:
+    """Clean user-facing Gemini text and drop internal ids from it."""
+    return re.sub(r"\s{2,}", " ", _IDS.sub("", clean_text(text, 400))).strip()[:max_len]
+
+
 CONTRADICTION_CAP = 54  # a confirmed hard difference (colour, brand) keeps a pair below "possible-high"
 SAFE_ATTRS = ("color", "brand", "distinguishing")
 UNKNOWN = {"", "none", "unknown", "n/a"}
@@ -105,7 +117,7 @@ class Difference(BaseModel):
     @field_validator("detail", mode="after")
     @classmethod
     def _detail(cls, v: str) -> str:
-        return clean_text(v, 80)
+        return _shown(v, 80)
 
 
 class Ranking(BaseModel):
@@ -122,7 +134,7 @@ class Ranking(BaseModel):
     @field_validator("reasons", mode="after")
     @classmethod
     def _reasons(cls, v: list[str]) -> list[str]:
-        return [t for t in (clean_text(x, 160) for x in v[:3]) if t]
+        return [t for t in (_shown(x, 160) for x in v[:3]) if t]
 
     @field_validator("distinguishing_differences", mode="after")
     @classmethod

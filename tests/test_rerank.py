@@ -242,3 +242,19 @@ def _no_network(monkeypatch):
 
     monkeypatch.setattr(gemini, "generate_json", refuse)
     monkeypatch.setattr(gemini, "embed", refuse)
+
+
+def test_internal_ids_are_stripped_from_shown_reasons():
+    from app.rerank import Ranking
+
+    uid = "6f11fddd-1234-4abc-8def-0123456789ab"
+    r = Ranking.model_validate(
+        {
+            "candidate_id": uid,
+            "score": 50,
+            "reasons": [f"candidate 6f11fddd includes more detail than {uid}", "Same 2024 model, size 128"],
+            "distinguishing_differences": [{"kind": "other", "detail": f"item {uid[:13]} is darker"}],
+        }
+    )
+    assert r.reasons == ["candidate includes more detail than", "Same 2024 model, size 128"]
+    assert "6f11" not in r.distinguishing_differences[0].detail

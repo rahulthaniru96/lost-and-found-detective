@@ -1,8 +1,9 @@
 """Sample data loader: runs at startup, only when no sample rows exist (idempotent)."""
+
 import hashlib
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,6 @@ def build_rows(now: datetime) -> list[dict[str, Any]]:
 def seed_if_empty(storage: Storage) -> int:
     if storage.has_samples():
         return 0
-    rows = build_rows(datetime.now(timezone.utc))
+    rows = build_rows(datetime.now(UTC))
     storage.insert_items(rows)
     return len(rows)

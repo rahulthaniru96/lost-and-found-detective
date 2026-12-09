@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 class PublicItem(BaseModel):
     """Everything a stranger may see. Used as response_model so no other column can leak."""
+
     id: UUID
     kind: Literal["lost", "found"]
     status: str

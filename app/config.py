@@ -1,4 +1,5 @@
 """All configuration comes from environment variables (.env for local dev only)."""
+
 import os
 from dataclasses import dataclass
 

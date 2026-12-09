@@ -1,13 +1,21 @@
 import json
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, get_storage
 from app.seed import SEED_FILE, seed_if_empty
 from tests.fake_storage import FakeStorage
 
+PRIVATE_FIELDS = ["hidden_details", "contact_email", "manage_token_hash", "image_b64", "embedding"]
 HIDDEN = [r["hidden_details"] for r in json.loads(SEED_FILE.read_text(encoding="utf-8"))]
+
+
+@pytest.fixture(autouse=True)
+def clear_overrides():
+    yield
+    app.dependency_overrides.clear()
 
 
 def make_client() -> tuple[TestClient, FakeStorage]:
@@ -32,7 +40,7 @@ def test_hidden_details_never_in_list_or_detail_responses():
     bodies += [client.get(f"/api/items/{r['id']}") for r in fake.rows]
     for r in bodies:
         assert r.status_code == 200
-        for secret in HIDDEN + ["hidden_details", "contact_email", "manage_token_hash", "image_b64", "embedding"]:
+        for secret in HIDDEN + PRIVATE_FIELDS:
             assert secret not in r.text
     assert client.get(f"/api/items/{uuid.uuid4()}").status_code == 404
     assert client.get("/api/items/not-a-uuid").status_code == 422

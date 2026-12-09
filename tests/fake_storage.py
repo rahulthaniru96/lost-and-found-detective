@@ -1,6 +1,7 @@
 """In-memory stand-in for Storage (same methods) so tests never touch Supabase."""
+
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from app.storage import PUBLIC_COLUMNS
@@ -16,7 +17,7 @@ class FakeStorage:
         return any(r["is_sample"] for r in self.rows)
 
     def insert_items(self, rows: list[dict[str, Any]]) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for r in rows:
             self.rows.append({**r, "id": str(uuid.uuid4()), "status": "reported", "created_at": now})
 

@@ -1,5 +1,6 @@
 """The only module that talks to Supabase. Touches `lf_*` tables only (the project is shared)."""
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 from typing import Any
 
 from supabase import Client, create_client
@@ -13,7 +14,7 @@ PUBLIC_COLUMNS = (
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class Storage:
@@ -33,11 +34,23 @@ class Storage:
         self._db.table("lf_items").insert(rows).execute()
 
     def list_items(self) -> list[dict[str, Any]]:
-        res = (self._db.table("lf_items").select(PUBLIC_COLUMNS)
-               .gt("expires_at", _now()).order("event_time", desc=True).execute())
+        res = (
+            self._db.table("lf_items")
+            .select(PUBLIC_COLUMNS)
+            .gt("expires_at", _now())
+            .order("event_time", desc=True)
+            .limit(200)
+            .execute()
+        )
         return res.data
 
     def get_item(self, item_id: str) -> dict[str, Any] | None:
-        res = (self._db.table("lf_items").select(PUBLIC_COLUMNS)
-               .eq("id", item_id).gt("expires_at", _now()).limit(1).execute())
+        res = (
+            self._db.table("lf_items")
+            .select(PUBLIC_COLUMNS)
+            .eq("id", item_id)
+            .gt("expires_at", _now())
+            .limit(1)
+            .execute()
+        )
         return res.data[0] if res.data else None

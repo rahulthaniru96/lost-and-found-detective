@@ -56,3 +56,13 @@ Produce `PENDING.md`: everything not done, every known limitation, everything un
 
 ## Evaluator strategy
 `docs/strategy.md` is the research on how PromptWars is judged (AI repo review on seven criteria, then a human pitch). SPEC.md "Evaluator strategy" lists what we apply. Rules: the README is the scoring interface and every claim needs a file or test behind it; numbers come from tested code, never the LLM; do not copy rival repos; its Next.js/Firestore stack advice does not apply to us.
+
+## Definition of done (every task, before any commit; do not skip any step)
+1. Self-review every line written or changed: read `git diff` line by line for bugs, off-by-one errors, unhandled None/empty values, wrong types, swallowed exceptions, hardcoded values that belong in config, copy-paste mistakes. Fix before committing.
+2. Cleanup: remove dead code, unused imports and variables, stray print/debug lines, commented-out code and leftover files (temp files, old SQLite/Docker remnants). No TODO without a matching line in `PENDING.md`.
+3. Run `pytest` and `ruff check .` (ruff is in `requirements-dev.txt`). Zero errors, zero fixable warnings.
+4. Security check on the diff: no secrets or key values in code, logs or history (grep the diff for `AIza`, `sb_secret`, `sb_publishable`, `eyJ`, the service key and every `.env` value); no raw user input in logs or SQL strings; `hidden_details` never in any response; user-facing errors generic.
+5. Behavior check: run the app with `uvicorn` and hit the affected endpoints with real requests. Report real results, never assume. Test one edge case per new endpoint (empty, oversized or wrong-type input).
+6. Docs check: update `PROGRESS.md` and keep `README.md` accurate; no instructions that no longer match the code.
+7. Final report, 5 lines max: what changed, bugs found and fixed in self-review, check results (pass/fail counts), anything not done, next step.
+Commit only if steps 1-6 pass. Never `git add .` blindly: run `git status`, add only intended files. Never commit `.env`.

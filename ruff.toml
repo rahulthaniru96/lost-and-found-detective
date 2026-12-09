@@ -1,0 +1,10 @@
+line-length = 110
+
+[lint]
+select = ["E", "F", "B", "UP", "BLE", "I"]
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
+
+[lint.per-file-ignores]
+"seed/make_seed.py" = ["E501"]

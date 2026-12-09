@@ -29,6 +29,9 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 ## Strategy integration (done)
 - `docs/strategy.md` added; SPEC.md gained an "Evaluator strategy" section and code-computed scoring (Task 5 changed: Gemini explains, never scores). TASKS.md 3,4,5,8,9,10 carry "Strategy:" lines. Real Supabase schema documented in `docs/schema.md` (lf_ tables; differs from earlier draft).
 
+## Definition of done
+- Every task follows the 7-step checklist in CLAUDE.md before commit. Task 2 was re-checked against it: lint fixed, test dependency-override leak fixed, list limit added, real endpoints exercised. Open limitations live in `PENDING.md`.
+
 ## Known issues
 - Plan: Vercel + Supabase (done in code for storage/config). Embeddings for seed rows not yet computed.
 - Gemini model names not yet verified against current docs (Tasks 3/4).

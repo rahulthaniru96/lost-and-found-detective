@@ -33,6 +33,10 @@ class Storage:
     def insert_items(self, rows: list[dict[str, Any]]) -> None:
         self._db.table("lf_items").insert(rows).execute()
 
+    def insert_item(self, row: dict[str, Any]) -> str:
+        res = self._db.table("lf_items").insert(row).execute()
+        return res.data[0]["id"]
+
     def list_items(self) -> list[dict[str, Any]]:
         res = (
             self._db.table("lf_items")

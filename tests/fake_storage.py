@@ -21,6 +21,10 @@ class FakeStorage:
         for r in rows:
             self.rows.append({**r, "id": str(uuid.uuid4()), "status": "reported", "created_at": now})
 
+    def insert_item(self, row: dict[str, Any]) -> str:
+        self.insert_items([row])
+        return self.rows[-1]["id"]
+
     def list_items(self) -> list[dict[str, Any]]:
         return [{k: r.get(k) for k in PUBLIC} for r in self.rows]
 

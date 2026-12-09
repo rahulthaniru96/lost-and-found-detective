@@ -5,11 +5,19 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
-from app.models import PublicItem
+from app.config import get_settings
+from app.extract import extract_attributes
+from app.intake import MAX_IMAGE_BYTES, ImageError, build_row, new_token, process_image
+from app.models import ItemCreate, ItemCreated, PublicItem
+from app.ratelimit import RateLimiter
 from app.seed import seed_if_empty
 from app.storage import Storage
 
@@ -39,6 +47,35 @@ app = FastAPI(title="Lost & Found Matcher", lifespan=lifespan)
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+create_limit = RateLimiter(limit=5, window_s=60)
+
+
+@app.post("/api/items", response_model=ItemCreated, status_code=201, dependencies=[Depends(create_limit)])
+async def create_item(request: Request, storage: StorageDep):
+    # Multipart read by hand: FastAPI cannot combine a Form() model with a File() parameter.
+    raw = await request.form()
+    image = raw.get("image")
+    try:
+        form = ItemCreate.model_validate({k: v for k, v in raw.items() if k != "image"})
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_input=False)) from exc
+    image_jpeg = None
+    if isinstance(image, UploadFile) and image.filename:
+        try:
+            image_jpeg = process_image(await image.read(MAX_IMAGE_BYTES + 1))
+        except ImageError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return await run_in_threadpool(save_report, storage, form, image_jpeg)
+
+
+def save_report(storage: Storage, form: ItemCreate, image_jpeg: bytes | None) -> ItemCreated:
+    extraction = extract_attributes(form.description, image_jpeg)
+    token, token_hash = new_token()
+    row = build_row(form, extraction, image_jpeg, token_hash, get_settings().retention_days)
+    item_id = storage.insert_item(row)
+    return ItemCreated(id=item_id, manage_token=token, extraction="done" if extraction else "pending")
 
 
 @app.get("/api/items", response_model=list[PublicItem])

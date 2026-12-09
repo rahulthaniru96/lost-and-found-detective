@@ -4,3 +4,5 @@ python-multipart
 numpy
 supabase
 python-dotenv
+pillow
+httpx

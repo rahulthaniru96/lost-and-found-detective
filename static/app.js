@@ -125,7 +125,7 @@ function page(title, ...kids) {
 }
 
 const field = (id, label, control, hint) =>
-  h("div", {}, h("label", { for: id }, label, hint ? h("span", { class: "hint" }, hint) : null), control);
+  h("div", { class: "field" }, h("label", { for: id }, label, hint ? h("span", { class: "hint" }, hint) : null), control);
 
 // ---- views ---------------------------------------------------------------------------------
 async function browse() {
@@ -160,7 +160,7 @@ async function browse() {
         h("li", {}, counted(items.length - real.length), h("span", { class: "mono" }, "Sample items")))),
     h("div", { class: "marquee", "aria-hidden": "true" }, h("div", { class: "marquee-track" }, [0, 1, 2, 3].map(() => h("span", {}, word)))),
     h("h2", {}, "Browse the case files"),
-    h("div", { class: "filters" }, field("q", "Search by words", q), field("kind", "Show", kind)),
+    h("div", { class: "filters panel" }, field("q", "Search by words", q), field("kind", "Show", kind)),
     h("hr", { class: "rule" }),
     list,
   ]);
@@ -217,7 +217,7 @@ async function shrink(file) {
 function enhanceReportForm(form) {
   const desc = form.querySelector("#description");
   const counter = h("span", { class: "counter", "aria-hidden": "true" }); // the hint already states 10 to 1000 for screen readers
-  form.querySelector('label[for="description"]').append(" ", counter);
+  form.querySelector('label[for="description"]').firstChild.after(counter);
   const count = () => {
     const n = desc.value.trim().length;
     counter.textContent = `${n} / 1000`;
@@ -274,8 +274,8 @@ function enhanceReportForm(form) {
 function reportForm(preset = "lost") {
   const radio = (v, text, checked) => h("label", {}, h("input", { type: "radio", name: "kind", value: v, checked }), ` ${text}`);
   const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const form = h("form", {},
-    h("fieldset", {}, h("legend", {}, "What happened?"), radio("lost", "I lost something", preset === "lost"), radio("found", "I found something", preset === "found")),
+  const form = h("form", { class: "panel" },
+    h("fieldset", {}, h("legend", {}, "What happened?"), h("div", { class: "segmented" }, radio("lost", "I lost something", preset === "lost"), radio("found", "I found something", preset === "found"))),
     field("description", "Describe the item", h("textarea", { id: "description", name: "description", rows: 4, minlength: 10, maxlength: 1000, required: true }),
       "10 to 1000 characters: colour, brand, size, where exactly."),
     field("location_text", "Where (area or building, not a full address)", h("input", { type: "text", id: "location_text", name: "location_text", minlength: 2, maxlength: 120, required: true })),

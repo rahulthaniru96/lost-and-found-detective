@@ -41,6 +41,7 @@ Public item view (pydantic `PublicItem`, used as `response_model` so extra field
 Status flow, enforced in `app/flow.py`: items `reported -> matched -> verified -> returned`, one step at a time; matches `possible|matched -> verified -> returned`, or `-> rejected` (locked).
 - `GET /api/items/{id}/notifications` (token).
 - `GET /api/items` public list (PublicItem only; used by the UI and the sample demo).
+- `GET /api/items/{id}/image` serves the stored JPEG; 404 when there is no photo or it is PII-flagged.
 - `DELETE /api/items/{id}` (token) deletes the report and its image (privacy); returns 204, same 404 for wrong/missing-owner token; matches, attempts and notifications cascade. Expired reports are hidden from every read at once and deleted on the next report creation.
 Privacy/legal: approximate location only; EXIF stripped from uploads; reports expire after `RETENTION_DAYS` (env, default 30); privacy note on report form; contact details released only in `handoff` after verification; sample-data and not-a-recovery-service disclaimers in UI; `LICENSE` file and short Terms/Privacy section. See CLAUDE.md security rules.
 - Rate limit (per IP) on all POSTs; stricter on verify/answer.

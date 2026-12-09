@@ -22,3 +22,5 @@
 - Injection guard on answers is a regex plus Gemini's instructions; paraphrased injections rely on Gemini alone (live: scored 0).
 - Claimant answers are stored in `lf_verification_attempts.answers` until the item is deleted or expires; expired rows are purged only when someone creates a report (no cron), though expired rows are never served meanwhile.
 - Matches persist on each GET of `/matches`; this also moves sample items to status `matched` and writes notifications for them.
+- Frontend was exercised by a scripted headless Chrome (DOM clicks), not by a human with keyboard or screen reader; colour contrast was chosen, not measured; the PII-photo notice and the twin-alert question were not seen in a browser.
+- Frontend shows generic verification questions in the demo path (leak filter replaces Gemini's); tokens live in localStorage, so clearing browser data loses control of a report (it then expires by retention).

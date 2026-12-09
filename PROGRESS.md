@@ -4,7 +4,7 @@ Single source of truth for session handoff. A fresh session reads SPEC.md, TASKS
 Update this file at the end of EVERY task (and when stopping mid-task): move the task to Completed, set the next one, list known issues.
 
 ## Current / Next task
-- **Task 8 [SONNET]** frontend + accessibility (see TASKS.md).
+- **Task 9 [OPUS]** review pass + adversarial tests (see TASKS.md).
 
 ## Completed
 - Task 0 [OPUS]: SPEC.md, CLAUDE.md, TASKS.md. Plan changes: Firestore -> SQLite -> Supabase Postgres behind `storage.py` + numpy cosine; Cloud Run -> Vercel (`app/main.py`, `vercel.json` maxDuration 60).
@@ -20,8 +20,10 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 - Task 7 [SONNET]: `DELETE /api/items/{id}` (204; wrong/other-party token 404, missing/short header 422; 5/min; cascades matches, attempts, notifications). Expiry: every read already filtered `expires_at > now`; now `delete_expired()` also purges on each report creation (request-time, no cron); FakeStorage filters expiry too. Attempt race closed: `Storage.claim_attempt` claims the slot before scoring (conditional UPDATE on the unfilled row, or INSERT guarded by new unique index on (match_id, attempt_no), applied to Supabase by hand); loser gets 409; claimed-but-unscored counts as failed. 63 tests pass. Live: DELETE 422/422/404/204/404, cascade confirmed, duplicate slot returns None; test rows removed, 12 seed rows left. Not done: purge only runs on report creation; concurrency tested on the fake store (not real Postgres under load).
 
+- Task 7 follow-up: double `verification/start` race returns the winner's questions (insert_attempt returns None on the unique index); `docs/migrations/002_verification_unique_index.sql` records the hand-applied index.
+- Task 8 [SONNET]: `static/index.html`, `app.js`, `style.css` (hash-routed SPA: browse/search, report form with kind toggle and client-side resize, item detail, my reports, matches with plain-words band + twin question, verification form with attempts counter, pickup details + mark returned, notifications, privacy/terms). New `GET /api/items/{id}/image` (404 for PII/no photo) and a CSP/nosniff/no-referrer header middleware (skipped for /docs). Demo banner on every page. `tests/test_static.py` (labels, no markup injection, no inline handlers, CSP header, image endpoint). 69 tests pass. Hand test (headless Chrome driven over CDP by script, real uvicorn + Supabase + Gemini, 2026-12-09): report found -> listed -> report lost -> matches ("Strong match", Likely match) -> verify (generic questions; wrong answers 1 failed, "attempts left 2"; correct answers passed) -> pickup details on both sides with contact -> finder marked returned -> notifications list shows both messages; sample photo loads with alt text; 2000x1500 upload stored as 1024x768. Bug found by that run and fixed: null children rendered as the text "null". Test rows deleted, 12 seed rows left. Not done: no real-keyboard or screen-reader pass (the run clicked via DOM `click()`), contrast only checked by choosing dark-on-light colours, not measured; the PII notice path was only unit-tested at the endpoint, not seen in the browser.
+
 ## Remaining (see TASKS.md for done-when and tests)
-- 8 [SONNET] frontend + accessibility
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft
 - 11 [SONNET] final Vercel deploy, incognito check, repo checks, submit Attempt 1

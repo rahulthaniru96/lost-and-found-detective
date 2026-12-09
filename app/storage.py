@@ -111,6 +111,17 @@ class Storage:
         )
         return res.data[0] if res.data else None
 
+    def get_image(self, item_id: str) -> dict[str, Any] | None:
+        res = (
+            self._db.table("lf_items")
+            .select("image_mime,image_b64,attributes")
+            .eq("id", item_id)
+            .gt("expires_at", _now())
+            .limit(1)
+            .execute()
+        )
+        return res.data[0] if res.data else None
+
     def get_party(self, item_id: str) -> dict[str, Any] | None:
         res = (
             self._db.table("lf_items")

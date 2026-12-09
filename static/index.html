@@ -3,15 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'self'">
   <title>Lost &amp; Found Matcher</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to main content</a>
-  <header><h1>Lost &amp; Found Matcher</h1></header>
-  <main id="main" tabindex="-1">
-    <p>AI-powered matching of lost and found items. Report forms coming soon.</p>
-    <p role="note"><strong>Sample data:</strong> every item shown in this demo is fake, with generated placeholder images. This is a demo, not a real recovery service, and it does not guarantee that any item is returned.</p>
-  </main>
+  <div class="banner" role="note">
+    <strong>Demo data:</strong> items marked <span class="badge">SAMPLE</span> are fake, with generated placeholder images.
+    This is a demo, not a real recovery service. It cannot guarantee that anything is returned.
+  </div>
+  <header>
+    <p class="brand">Lost &amp; Found Matcher</p>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#/">Browse items</a></li>
+        <li><a href="#/report">Report lost or found</a></li>
+        <li><a href="#/mine">My reports</a></li>
+        <li><a href="#/privacy">Privacy and terms</a></li>
+      </ul>
+    </nav>
+  </header>
+  <div id="status" class="live" role="status" aria-live="polite"></div>
+  <div id="alert" class="live error" role="alert"></div>
+  <main id="main" tabindex="-1"><p>Loading…</p></main>
+  <noscript><p>This demo needs JavaScript to run.</p></noscript>
+  <footer>
+    <p>No trackers, no analytics, no external fonts. Reports are deleted after a retention period or when you delete them.</p>
+  </footer>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import base64
 import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -55,10 +56,26 @@ async def lifespan(_: FastAPI):
     yield
 
 
+CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 StorageDep = Annotated[Storage, Depends(get_storage)]
 TokenHeader = Annotated[str, Header(alias="X-Manage-Token", min_length=20, max_length=100)]
 
 app = FastAPI(title="Lost & Found Matcher", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    if not request.url.path.startswith(("/docs", "/redoc", "/openapi")):  # Swagger UI loads a CDN script
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.get("/healthz")
@@ -108,6 +125,19 @@ def get_item(item_id: UUID, storage: StorageDep):
     if item is None:
         raise HTTPException(status_code=404, detail="Not found")
     return item
+
+
+@app.get("/api/items/{item_id}/image", responses={200: {"content": {"image/jpeg": {}}}})
+def get_item_image(item_id: UUID, storage: StorageDep) -> Response:
+    row = storage.get_image(str(item_id))
+    # PII-flagged photos are never served: the page shows a notice instead
+    if not row or not row["image_b64"] or (row["attributes"] or {}).get("contains_pii"):
+        raise HTTPException(status_code=404, detail="Not found")
+    return Response(
+        base64.b64decode(row["image_b64"]),
+        media_type=row["image_mime"],
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 matches_limit = RateLimiter(limit=10, window_s=60)  # each call spends Gemini quota

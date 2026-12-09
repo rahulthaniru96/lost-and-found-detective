@@ -52,6 +52,10 @@ class FakeStorage:
     def get_item(self, item_id: str) -> dict[str, Any] | None:
         return next((i for i in self.list_items() if i["id"] == item_id), None)
 
+    def get_image(self, item_id: str) -> dict[str, Any] | None:
+        row = self.get_owner_item(item_id)
+        return row and {k: row.get(k) for k in ("image_mime", "image_b64", "attributes")}
+
     def get_party(self, item_id: str) -> dict[str, Any] | None:
         return self.get_owner_item(item_id)
 

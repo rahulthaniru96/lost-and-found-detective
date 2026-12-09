@@ -87,7 +87,7 @@ function photo(item) {
     return h("p", { class: "notice" }, "This photo may show personal information, so it is routed to the office instead of being shown here.");
   }
   const label = `Photo of ${item.title}`;
-  const img = h("img", { class: "photo", src: `/api/items/${item.id}/image`, alt: label, width: 320 });
+  const img = h("img", { class: "photo", src: `/api/items/${item.id}/image`, alt: label, loading: "lazy", width: 640, height: 480 });
   img.addEventListener("error", () => img.replaceWith(noPhoto()));
   return img;
 }
@@ -213,6 +213,51 @@ async function shrink(file) {
   return new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85)); // re-encoding also drops EXIF/GPS
 }
 
+// Report form helpers: feedback only. Submission and the server's validation are unchanged.
+function enhanceReportForm(form) {
+  const desc = form.querySelector("#description");
+  const counter = h("span", { class: "counter", "aria-hidden": "true" }); // the hint already states 10 to 1000 for screen readers
+  form.querySelector('label[for="description"]').append(" ", counter);
+  const count = () => {
+    const n = desc.value.trim().length;
+    counter.textContent = `${n} / 1000`;
+    counter.classList.toggle("short", n > 0 && n < 10);
+  };
+  desc.addEventListener("input", count);
+  count();
+
+  const file = form.querySelector("#image");
+  const preview = h("img", { class: "preview", alt: "Preview of the chosen photo", width: 160, height: 120, hidden: true });
+  file.after(preview);
+  let url = null;
+  file.addEventListener("change", () => {
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    preview.hidden = true;
+    const chosen = file.files[0];
+    if (!chosen) return;
+    if (chosen.size > 15 * 1024 * 1024) {
+      fail(`That photo is ${(chosen.size / 1048576).toFixed(1)} MB. The limit is 15 MB, so please choose a smaller one.`);
+      return;
+    }
+    url = URL.createObjectURL(chosen);
+    preview.src = url;
+    preview.hidden = false;
+    say("Photo chosen. It will be resized in your browser before upload.");
+  });
+  preview.addEventListener("error", () => { preview.hidden = true; fail("That file is not a readable image. Please choose a JPG, PNG or WebP photo."); });
+
+  for (const el of form.querySelectorAll("input[required]:not([type=radio]), textarea[required]")) {
+    const name = form.querySelector(`label[for="${el.id}"]`).firstChild.textContent.trim();
+    el.addEventListener("blur", () => {
+      if (el.value.trim()) return;
+      el.setAttribute("aria-invalid", "true");
+      fail(`${name}: this field is required.`);
+    });
+    el.addEventListener("input", () => { if (el.value.trim()) el.removeAttribute("aria-invalid"); });
+  }
+}
+
 function reportForm(preset = "lost") {
   const radio = (v, text, checked) => h("label", {}, h("input", { type: "radio", name: "kind", value: v, checked }), ` ${text}`);
   const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -227,10 +272,11 @@ function reportForm(preset = "lost") {
     field("contact_email", "Contact email (optional)", h("input", { type: "email", id: "contact_email", name: "contact_email", maxlength: 254, autocomplete: "email" }),
       "Shown to the other person only after ownership is verified."),
     field("image", "Photo (optional)", h("input", { type: "file", id: "image", name: "image", accept: "image/*" }),
-      "Resized in your browser before upload. Location data in the photo is removed."),
+      "JPG, PNG or WebP, up to 15 MB. Resized in your browser before upload; location data in the photo is removed."),
     h("p", { class: "notice" }, "Privacy: we store what you enter here, and the photo, to match items and check ownership. Contact details stay hidden until ownership is verified. Reports are deleted after the retention period (30 days by default) or whenever you delete them."),
     h("button", { type: "submit", class: "button primary magnetic" }, "Submit report"),
   );
+  enhanceReportForm(form);
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const data = new FormData(form);

@@ -160,3 +160,8 @@ code { font-family: var(--mono); word-break: break-all; background: var(--paper-
 .filters { display: grid; gap: 0 1.25rem; }
 @media (min-width: 700px) { .filters { grid-template-columns: 2fr 1fr; } }
 .no-photo { margin: .5rem 0; color: var(--muted); }
+[aria-invalid="true"] { border: 2px solid var(--red-ink) !important; }
+.counter { float: right; font: 400 .8rem/1.8 var(--mono); color: var(--muted); }
+.counter.short { color: var(--red-ink); }
+img.preview { display: block; margin-top: .6rem; width: 10rem; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--ink); border-radius: 2px; }
+img.preview[hidden] { display: none; }

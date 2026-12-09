@@ -1,17 +1,52 @@
+from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
+from uuid import UUID
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.models import PublicItem
+from app.seed import seed_if_empty
+from app.storage import Storage
+
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="Lost & Found Matcher")
+
+@lru_cache
+def get_storage() -> Storage:
+    return Storage.from_env()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        seed_if_empty(get_storage())
+    except Exception as exc:  # app must still start; log the type only, never raw details
+        print(f"seed skipped: {type(exc).__name__}")
+    yield
+
+
+app = FastAPI(title="Lost & Found Matcher", lifespan=lifespan)
 
 
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/items", response_model=list[PublicItem])
+def list_items(storage: Storage = Depends(get_storage)):
+    return storage.list_items()
+
+
+@app.get("/api/items/{item_id}", response_model=PublicItem)
+def get_item(item_id: UUID, storage: Storage = Depends(get_storage)):
+    item = storage.get_item(str(item_id))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    return item
 
 
 @app.get("/", include_in_schema=False)

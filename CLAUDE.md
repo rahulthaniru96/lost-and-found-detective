@@ -53,3 +53,6 @@ No vague "make it better" passes. Every change names a specific defect and a spe
 
 ### Honest reporting (Task 11)
 Produce `PENDING.md`: everything not done, every known limitation, everything unverified. Never describe unfinished work as complete.
+
+## Evaluator strategy
+`docs/strategy.md` is the research on how PromptWars is judged (AI repo review on seven criteria, then a human pitch). SPEC.md "Evaluator strategy" lists what we apply. Rules: the README is the scoring interface and every claim needs a file or test behind it; numbers come from tested code, never the LLM; do not copy rival repos; its Next.js/Firestore stack advice does not apply to us.

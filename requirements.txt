@@ -2,3 +2,5 @@ fastapi
 uvicorn[standard]
 python-multipart
 numpy
+supabase
+python-dotenv

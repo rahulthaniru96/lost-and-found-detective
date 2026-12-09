@@ -24,12 +24,10 @@ Fake data only. No accounts or login.
 4. Claimant picks a match, clicks "Verify ownership": gets 3 questions generated from the finder's hidden details, answers them, max 3 attempts total.
 5. On pass: status becomes `verified`, finder and claimant get in-app notifications, handoff info (pickup location label + fake contact code) is revealed. Either side confirms `returned`.
 
-## Data model (Supabase Postgres, 3 tables; schema in `db/schema.sql`, RLS on with no policies, accessed only via service key)
-- `items`: id, kind(`lost|found`), status(`reported|matched|verified|returned`), title, description, attributes jsonb{category,color,brand,material,distinguishing[]}, location jsonb{lat,lng,label}, event_time, image_b64 (client-resized, <= 2 MB cap server-side, EXIF stripped), embedding double precision[], hidden_details (found only; server-side only), contact (revealed only after verification), notifications jsonb[] (in-app), token_hash, created_at.
-- `matches`: id, lost_id, found_id, score(0-100), reasons jsonb, status(`proposed|verifying|verified|failed|returned`), questions jsonb[{id,text,expected}] (`expected` server-side only), created_at.
-- `verification_attempts`: id, match_id, answers jsonb, score, passed, created_at. Attempts counted from this table; max 3 then match locks (`failed`).
-Public item view = item minus `hidden_details`, `embedding`, `token_hash`, `contact`, `notifications`, `image_b64` (image served by `GET /api/items/{id}/image`).
-`storage.py` exposes a small interface (`save_item`, `get_item`, `list_items(kind)`, `delete_item`, `save_match`, `get_match`, `update_match`, `add_attempt`, `count_attempts`, `add_notification`, `list_notifications`) so callers never touch Supabase directly and tests can swap in an in-memory fake.
+## Data model (Supabase Postgres; four `lf_` tables already created by the owner; see `docs/schema.md`)
+The project is shared with another app: touch only `lf_*` tables, never create or alter tables. RLS on with no policies; server uses `SUPABASE_SERVICE_KEY` only. Tables: `lf_items`, `lf_matches`, `lf_verification_attempts` (questions + expected answers, attempt_no, max 3 then match locks), `lf_notifications`. Every seed row sets `is_sample=true`.
+Public item view (pydantic `PublicItem`, used as `response_model` so extra fields cannot leak) = id, kind, status, title, description, category, attributes, location_text, lat, lng, event_time, is_sample, created_at. Never returned: `hidden_details`, `contact_email`, `embedding`, `manage_token_hash`, `image_b64`, `expires_at`.
+`storage.py` is the only module that touches Supabase; callers use its small interface so tests can swap in an in-memory fake.
 
 ## API
 - `GET /healthz`
@@ -41,6 +39,7 @@ Public item view = item minus `hidden_details`, `embedding`, `token_hash`, `cont
 - `GET /api/matches/{id}/handoff` (token, only if verified).
 - `POST /api/matches/{id}/return` (token) -> status `returned`.
 - `GET /api/items/{id}/notifications` (token).
+- `GET /api/items` public list (PublicItem only; used by the UI and the sample demo).
 - `DELETE /api/items/{id}` (token) deletes the report and its image (privacy).
 Privacy/legal: approximate location only; EXIF stripped from uploads; reports expire after `RETENTION_DAYS` (env, default 30); privacy note on report form; contact details released only in `handoff` after verification; sample-data and not-a-recovery-service disclaimers in UI; `LICENSE` file and short Terms/Privacy section. See CLAUDE.md security rules.
 - Rate limit (per IP) on all POSTs; stricter on verify/answer.
@@ -50,15 +49,27 @@ Privacy/legal: approximate location only; EXIF stripped from uploads; reports ex
 2. Attribute extraction: Gemini vision + structured JSON schema -> attributes.
 3. Embedding: gemini-embedding-2 on image+text -> store vector.
 4. Candidate search: load opposite-`kind` items from storage, filter by time window (found after lost, within N days) and distance (haversine), then numpy cosine similarity over the in-memory list. Top 5. (Fine for 12-50 items; faster than a vector DB, easy to test.)
-5. Re-rank: Gemini (function calling: tool `get_item(id)`; may call `search_candidates` once with relaxed filters) returns per-candidate score 0-100 + reasons JSON. Thresholds: >=70 `matched` (notify), 40-69 shown as "possible", <40 dropped.
+5. Score and explain: final score is computed in code (`0.50*vector_sim + 0.20*attribute_overlap + 0.15*geo_score + 0.15*time_score`, 0-100), with hard vetoes (found before lost, beyond distance cap). Gemini only writes the one-line reasons from the score breakdown (function calling: tool `get_item(id)`), never the number. Thresholds: >=70 `matched` (notify), 40-69 shown as "possible", <40 dropped. Weights tuned on the labelled seed fixture (see Evaluation).
 6. Verification: Gemini generates 3 questions from the found item's hidden details (question text only, expected answers stored server-side).
 7. Answer scoring: Gemini compares each answer to expected, returns 0-1; pass if mean >=0.7 and no more than one question below 0.4. Cap 3 attempts, then match locked. Fallback if Gemini fails: normalized string overlap.
 8. Notify: write in-app notifications to both parties.
 9. Handoff: reveal pickup label + contact code; both sides can mark `returned`.
 
+## Evaluator strategy (from `docs/strategy.md`; its Next.js/Firestore stack parts do NOT apply, our stack is fixed above)
+Judging: an automated AI review of repo + live link (seven criteria: problem alignment, code quality, security, efficiency, testing, accessibility, Google services), then a human pitch. The README is the scoring interface. Apply:
+- README: live URL + "no login, click Run demo case" note; 2-minute evaluator tour; seven-row criteria -> file/test evidence table; Mermaid architecture + agent flow; "Google services used" and why; matching algorithm with weights and measured results; security/privacy (OWASP LLM mapping); accessibility statement; test commands; setup from `.env.example`; honest limitations.
+- Numbers from tested code, never the LLM (score above).
+- Measured matching: `tests/eval_matching.py` over the labelled seed fixture (3 true pairs + decoys) reports top-3 hit rate for text-only vs hybrid (text+image embedding); results quoted in README. Small and honest, not a claim of general accuracy.
+- PII-aware photos: Gemini vision attributes include `contains_pii` (ID card, card number, face, address); if true, the public image is withheld (placeholder shown) and the report is flagged.
+- Visible agent workflow: "case file" trace panel on the matches page (step, tool called, result summary), announced via `aria-live`.
+- Security extras: headers (CSP, frame-ancestors none, nosniff, Referrer-Policy, Permissions-Policy), request size caps, injection-resistance tests (Task 9).
+- CI: GitHub Actions running ruff + pytest.
+- Demo: sample items seeded at startup; "Run demo case" button walks lost phone -> match -> verification with no login.
+- Do not copy rival repos; cite LostNet (PLoS ONE 2024) as prior art in README.
+
 ## MVP vs cut
 MVP: everything above with in-app notifications, time filter, distance filter, simple clean accessible UI, rate limit, tests, Vercel deploy.
-Cut order if behind: 1) email notification (in-app only, already default), 2) frontend polish, 3) distance filter (keep time filter). Never cut deploy, tests, verification.
+Cut order if behind: 1) email notification (in-app only, already default), 2) frontend polish, 3) distance filter (keep time filter), 4) evaluation harness beyond the tiny seed fixture, multilingual anything. Never cut deploy, tests, verification.
 Out of scope: accounts, chat, payments, admin, maps, real email/SMS, multi-language.
 
 ## Seed data

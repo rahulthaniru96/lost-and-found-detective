@@ -33,8 +33,9 @@ const forget = (id) => localStorage.setItem(KEY, JSON.stringify(mine().filter((r
 
 // ---- API -----------------------------------------------------------------------------------
 class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, aborted = false) { super(message); this.status = status; this.aborted = aborted; }
 }
+let routeAbort = new AbortController(); // reads of a page we already left are cancelled, so they cannot repaint over the new page
 const FRIENDLY = {
   404: "Not found, or this report is not yours on this device.",
   422: "Some details were not accepted. Please check the form.",
@@ -48,8 +49,9 @@ async function api(path, { method = "GET", token, json, body } = {}) {
   if (json) headers["Content-Type"] = "application/json";
   let res;
   try {
-    res = await fetch(path, { method, headers, body: json ? JSON.stringify(json) : body });
-  } catch {
+    res = await fetch(path, { method, headers, body: json ? JSON.stringify(json) : body, signal: method === "GET" ? routeAbort.signal : undefined });
+  } catch (e) {
+    if (e.name === "AbortError") throw new ApiError(0, "", true);
     throw new ApiError(0, "Network problem. Check your connection and try again.");
   }
   if (res.status === 204) return null;
@@ -211,12 +213,16 @@ function reportDone(made, kind) {
   say("Report saved.");
 }
 
-function myReports() {
+async function myReports() {
   const rows = mine();
+  const live = await Promise.all(rows.map((r) => api(`/api/items/${r.id}`).catch((e) => { if (e.aborted) throw e; return null; })));
   page("My reports",
     h("p", { class: "meta" }, "Reports you filed in this browser. Their private keys never leave this device except to this site."),
-    h("ul", { class: "cards" }, rows.length ? rows.map((r) => h("li", { class: "card" },
+    h("ul", { class: "cards" }, rows.length ? rows.map((r, i) => h("li", { class: "card" },
       h("h2", {}, `${kindWord(r.kind)}: ${r.label}`),
+      h("p", { class: "meta" }, live[i]
+        ? `${kindWord(live[i].kind)} · status: ${live[i].status} · reported ${when(live[i].created_at)}`
+        : `${kindWord(r.kind)} · no longer on the server (expired or deleted)`),
       h("a", { href: `#/item/${r.id}` }, "View"), " · ", h("a", { href: `#/matches/${r.id}` }, "Matches"), " · ", h("a", { href: `#/notes/${r.id}` }, "Notifications"),
     )) : [h("li", {}, "No reports yet. ", h("a", { href: "#/report" }, "Report an item"), ".")]));
 }
@@ -294,14 +300,19 @@ async function handoff(matchId, itemId) {
   try { res = await api(`/api/matches/${matchId}/handoff`, { token: own.token }); } catch (e) {
     return page("Pickup details", h("p", { class: "notice" }, e.status === 403 ? "Pickup and contact details unlock after ownership is verified." : e.message));
   }
-  const rows = [["Where to collect", res.pickup_location || "Not given"], ["Contact the other person", res.other_party_contact || "They gave no contact email"], ["Handover code (same on both sides)", res.handoff_code], ["Status", STATE[res.state] || res.state]];
+  const rows = [["Where to collect", res.pickup_location || "Not given"], ["Contact the other person", res.other_party_contact || "They gave no contact email"], ["Handover code (same on both sides)", res.handoff_code], ["Status", h("span", { id: "state" }, STATE[res.state] || res.state)]];
   const markable = own.kind === "found" && res.state === "verified";
   const done = markable ? h("button", { type: "button", id: "return" }, "Mark as returned") : null;
   page("Pickup details", h("dl", {}, rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])), done,
     own.kind === "lost" && res.state === "verified" ? h("p", { class: "meta" }, "The finder marks the item returned after the handover.") : null);
   done?.addEventListener("click", async () => {
     done.disabled = true;
-    try { await api(`/api/matches/${matchId}/confirm-return`, { method: "POST", token: own.token }); say("Marked as returned. Thank you."); await handoff(matchId, itemId); } catch (e) { fail(e.message); done.disabled = false; }
+    try {
+      await api(`/api/matches/${matchId}/confirm-return`, { method: "POST", token: own.token });
+      document.getElementById("state").textContent = STATE.returned; // no re-fetch: the page must change even if a read lags
+      done.textContent = "Marked as returned";
+      say("Marked as returned. Thank you.");
+    } catch (e) { fail(e.message || "Could not mark this as returned. Please try again."); done.disabled = false; }
   });
 }
 
@@ -339,11 +350,19 @@ async function route() {
   const hit = ROUTES.map(([re, fn]) => [re.exec(hash), fn]).find(([m]) => m);
   if (!hit) return page("Page not found", h("a", { href: "#/" }, "Back to browse"));
   clearMsgs();
+  routeAbort.abort();
+  routeAbort = new AbortController();
   try { await hit[1](...hit[0].slice(1)); } catch (e) {
+    if (e.aborted) return;
     page("Something went wrong", h("p", {}, e instanceof ApiError ? e.message : "Something went wrong. Please try again."), h("a", { href: "#/" }, "Back to browse"));
     fail(e instanceof ApiError ? e.message : "Something went wrong.");
   }
 }
 
 window.addEventListener("hashchange", route);
+// Clicking a link to the page you are already on (e.g. "Report another" after saving) fires no hashchange.
+document.addEventListener("click", (ev) => {
+  const link = ev.target.closest("a[href^='#/']");
+  if (link && link.getAttribute("href") === location.hash) route();
+});
 route();

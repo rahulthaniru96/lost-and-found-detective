@@ -134,3 +134,12 @@ def test_report_endpoint_is_rate_limited(setup):
     client = TestClient(app)
     codes = [post(client).status_code for _ in range(6)]
     assert codes == [201] * 5 + [429]
+
+
+@pytest.mark.parametrize("seen", ["umbrella", "water bottle", "earbuds", "ID card", "laptop charger"])
+def test_common_object_categories_are_kept_not_flattened_to_other(monkeypatch, seen):
+    from app.extract import SCHEMA, SYSTEM, extract_attributes
+
+    monkeypatch.setattr(gemini, "generate_json", lambda *a, **k: json.dumps({**GEMINI_OK, "category": seen}))
+    assert extract_attributes("Plain black folding umbrella", None).category == seen
+    assert seen in SCHEMA["properties"]["category"]["enum"] and "most specific" in SYSTEM

@@ -104,7 +104,7 @@ def test_full_flow_contact_locked_until_pass_and_nothing_secret_leaks(case):
     assert seen[-1].json()["state"] == "returned"
     assert {r["status"] for r in fake.rows[:2]} == {"returned"}
     seen.append(call(client, "GET", f"/api/items/{ids['finder']}/notifications", finder))
-    assert [n["message"] for n in seen[-1].json()] == [VERIFIED, MATCH_FOUND]
+    assert [n["message"] for n in seen[-1].json()] == [VERIFIED]  # code-only match: stored "possible"
     seen.append(call(client, "GET", f"/api/items/{ids['claimant']}/matches", claimant))
     assert any(c["state"] == "returned" for c in seen[-1].json()["cases"])
     blob = "".join(r.text for r in seen)
@@ -180,3 +180,19 @@ def test_gemini_down_uses_generic_questions_and_word_overlap(monkeypatch):
     scores, source = verify.score_answers(HIDDEN, qas, right)
     assert source == "fallback" and verify.passes(scores)
     assert not verify.passes(verify.score_answers(HIDDEN, qas, ["a black wallet"] * 3)[0])
+
+
+def test_code_only_match_is_stored_possible_then_upgraded_once_by_gemini(case, monkeypatch):
+    client, fake, _, ids, tokens, mid = case  # fixture GET ran with Gemini re-rank down
+    assert fake.get_match(mid)["state"] == "possible" and fake.notifications == []
+    reply = {
+        "role": "model",
+        "parts": [{"functionCall": {"name": "submit_rerank", "args": {"rankings": [
+            {"candidate_id": ids["finder"], "score": 95, "reasons": [], "distinguishing_differences": []}
+        ]}}}],
+    }  # fmt: skip
+    monkeypatch.setattr(gemini, "generate_with_tools", lambda *a, **k: reply)
+    for _ in range(2):
+        call(client, "GET", f"/api/items/{ids['claimant']}/matches", tokens["claimant"])
+    assert fake.get_match(mid)["state"] == "matched"
+    assert [n["message"] for n in fake.notifications] == [MATCH_FOUND, MATCH_FOUND]  # once per side

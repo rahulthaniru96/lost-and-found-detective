@@ -15,7 +15,7 @@
 - Matches are recomputed on every GET (one Gemini session, ~5-9 s); results are upserted into `lf_matches`.
 - Gemini function calling verified live on gemini-2.5-flash (2 turns typical); the 3-turn cap and deadline are only unit-tested.
 - Seed has no true found pair for 'Keys with red tag'; the decoy regression test adds a synthetic red-tag found item.
-- Embedding ranges (0.55-0.90 photo pairs, 0.45-0.80 otherwise) are starting guesses; pairs where neither side has a photo are untested. With these ranges unrelated seed photo pairs score ~20-28 points higher on code alone, so in Gemini fallback some decoys reach "matched".
+- Embedding ranges (0.55-0.90 photo pairs, 0.45-0.80 otherwise) are starting guesses; pairs where neither side has a photo are untested. With these ranges unrelated seed photo pairs score ~20-28 points higher on code alone, but code-only results are stored as "possible" at most (no notification).
 - Confirmed colour contradiction uses exact string compare: synonyms ("navy blue" vs "dark blue") cap a true pair at 54 (seen live in Task 6).
 - Verification attempts are not race-proof: parallel answer requests could record more than 3 attempts (no unique `(match_id, attempt_no)` constraint; tables cannot be altered). The DB CHECK `attempt_no <= 3` rejects a 4th row, which would surface as a 500.
 - Question leak filter is word-based: Gemini often names the secret (e.g. "sticker") and those questions are replaced by generic ones, so many runs end with 1-3 generic questions. Place/kind words ("bottom", "letters") are allowed and may hint at the area of the detail.

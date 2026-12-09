@@ -46,9 +46,13 @@ def _merged_state(old: dict[str, Any] | None, fresh: str) -> str:
     return "matched" if old and old["state"] == "matched" else fresh
 
 
-def persist(storage: Storage, item: dict[str, Any], kept: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def persist(
+    storage: Storage, item: dict[str, Any], kept: list[dict[str, Any]], reranked: bool
+) -> dict[str, dict[str, Any]]:
     """Upsert kept candidates into lf_matches; returns every stored match keyed by the other item's id.
-    Closed matches (verified, returned, rejected) are never rewritten. Notifies once per new matched pair."""
+    Closed matches (verified, returned, rejected) are never rewritten. Notifies once per new matched pair.
+    Without Gemini's re-check a pair is stored as "possible" at most: state never moves back, so a code-only
+    "matched" would be permanent."""
     me, other = (
         ("lost_item_id", "found_item_id") if item["kind"] == "lost" else ("found_item_id", "lost_item_id")
     )
@@ -58,7 +62,8 @@ def persist(storage: Storage, item: dict[str, Any], kept: list[dict[str, Any]]) 
         old = stored.get(other_id)
         if old and old["state"] not in flow.OPEN_MATCH:
             continue
-        state = _merged_state(old, status_for(s["points"]))
+        fresh = status_for(s["points"])
+        state = _merged_state(old, fresh if reranked or fresh != "matched" else "possible")
         row = {me: str(item["id"]), other: other_id, "score": s["points"], "state": state,
                "reasons": {"reasons": s["reasons"], "breakdown": s["breakdown"]}}  # fmt: skip
         stored[other_id] = storage.upsert_match(row)
@@ -112,7 +117,7 @@ def find_matches(storage: Storage, item: dict[str, Any]) -> MatchesResponse:
     for s in kept:  # PII candidates must not shape the public twin question
         if (s["row"].get("attributes") or {}).get("contains_pii"):
             s["attributes"] = {}
-    stored = persist(storage, item, kept)
+    stored = persist(storage, item, kept, reranked=rankings is not None)
     decision = decide(kept, checked=rankings is not None)
     note = FALLBACK_NOTE if rows and rankings is None else decision.note
     candidates = [

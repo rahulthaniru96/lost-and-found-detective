@@ -114,7 +114,10 @@ def _fallback(hidden: str, i: int) -> QA:
 def make_questions(found: dict[str, Any]) -> tuple[list[QA], Source]:
     """Three questions with expected answers. Any question that uses a secret word is replaced."""
     hidden = found["hidden_details"]
-    payload = {"secret": hidden, "public": {k: found.get(k) for k in ("title", "description", "category")}}
+    attrs = found.get("attributes") or {}
+    public = {k: found.get(k) for k in ("title", "description", "category")}
+    public |= {k: attrs.get(k) for k in ("color", "brand", "distinguishing")}  # never owner_clues
+    payload = {"secret": hidden, "public": public}
     try:
         raw = json.loads(
             gemini.generate_json([{"text": json.dumps(payload)}], QUESTION_SCHEMA, QUESTION_SYSTEM)

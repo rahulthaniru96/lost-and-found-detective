@@ -18,7 +18,7 @@ PNG = "iVBORw0KGgo="
 
 def test_page_basics_skip_link_lang_live_regions_and_no_external_resources():
     assert '<html lang="en">' in HTML and 'class="skip" href="#main"' in HTML
-    assert 'role="status"' in HTML and 'role="alert"' in HTML and "Demo data" in HTML
+    assert 'role="status"' in HTML and 'role="alert"' in HTML and "not a real recovery service" in HTML
     assert not re.search(r"(src|href)=\"https?://", HTML + JS) and "https://" not in JS
     assert not re.search(r"\son\w+=", HTML)  # no inline handlers
     assert "style=" not in HTML

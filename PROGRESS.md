@@ -31,6 +31,8 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 - Final: sample items show plain "No photo" instead of their generated placeholder images (no image request for them); banner text updated. Live check on https://lost-and-found-detective-rose.vercel.app (deploy a78bb2f READY, public, no login wall): report found + lost, Strong match, Gemini questions, verify, handoff code both sides, mark returned; 3 wrong answers on a second pair locked the form; no ids in shown reasons (none were produced in that run; stripping is unit-tested). Live test rows deleted.
 
+- Top "Demo data" banner removed at the user's request; the same disclaimer (SAMPLE items are fake, not a real recovery service, no guarantee) now sits in the footer on every page, and SAMPLE badges stay on item cards.
+
 ## Remaining (see TASKS.md for done-when and tests)
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft

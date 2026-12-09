@@ -29,7 +29,6 @@ body::after { content: ""; position: fixed; inset: -50%; z-index: 90; pointer-ev
 @keyframes grain { 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-1%, 3%); } }
 
 .mono { font-family: var(--mono); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; }
-.banner { border-bottom: 1px solid var(--rule); padding: .5rem 1rem; text-align: center; font-size: .9rem; background: var(--paper-2); }
 .badge { display: inline-block; border: 1px solid var(--ink); padding: .05rem .45rem; font: 400 .72rem/1.4 var(--mono); letter-spacing: .08em; border-radius: 2px; background: var(--paper); vertical-align: middle; }
 .badge.lost { background: var(--ink); color: var(--paper); }
 .badge.found { background: var(--red); color: var(--ink); border-color: var(--red); }

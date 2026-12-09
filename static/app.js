@@ -79,21 +79,25 @@ const caseNo = (id) => `Case ${id.replaceAll("-", "").slice(0, 6).toUpperCase()}
 const decode = (text, cls) => h("span", { class: cls }, h("span", { class: "sr-only" }, text), h("span", { "aria-hidden": "true", "data-scramble": text }, text));
 const counted = (n) => h("strong", {}, h("span", { class: "sr-only" }, String(n)), h("span", { "aria-hidden": "true", "data-count": n }, String(n)));
 
+const noPhoto = () => h("p", { class: "no-photo mono" }, "No photo");
+
 function photo(item) {
+  if (item.is_sample) return noPhoto(); // sample images are generated placeholders: shown as plain text
   if (item.attributes?.contains_pii) {
     return h("p", { class: "notice" }, "This photo may show personal information, so it is routed to the office instead of being shown here.");
   }
-  const label = item.is_sample ? `Generated sample image of ${item.title}` : `Photo of ${item.title}`;
+  const label = `Photo of ${item.title}`;
   const img = h("img", { class: "photo", src: `/api/items/${item.id}/image`, alt: label, width: 320 });
-  img.addEventListener("error", () => img.replaceWith(h("p", { class: "no-photo mono" }, "No photo")));
+  img.addEventListener("error", () => img.replaceWith(noPhoto()));
   return img;
 }
 
 function thumb(item) {
+  if (item.is_sample) return noPhoto();
   if (item.attributes?.contains_pii) return h("p", { class: "thumb-none" }, "Photo routed to the office: it may show personal data.");
-  const label = item.is_sample ? `Generated sample image of ${item.title}` : `Photo of ${item.title}`;
+  const label = `Photo of ${item.title}`;
   const img = h("img", { class: "thumb", src: `/api/items/${item.id}/image`, alt: label, loading: "lazy", width: 400, height: 300 });
-  img.addEventListener("error", () => img.replaceWith(h("p", { class: "no-photo mono" }, "No photo")));
+  img.addEventListener("error", () => img.replaceWith(noPhoto()));
   return img;
 }
 

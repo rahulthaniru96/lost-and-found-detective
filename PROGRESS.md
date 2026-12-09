@@ -29,6 +29,8 @@ Update this file at the end of EVERY task (and when stopping mid-task): move the
 
 - Job C: ids stripped from Gemini rerank reasons/differences before display (`_shown` in app/rerank.py, test added); verification form replaced by a locked notice when attempts reach 0 or on 423; cards and item page show plain "No photo" text instead of the dashed box. 75 tests pass.
 
+- Final: sample items show plain "No photo" instead of their generated placeholder images (no image request for them); banner text updated. Live check on https://lost-and-found-detective-rose.vercel.app (deploy a78bb2f READY, public, no login wall): report found + lost, Strong match, Gemini questions, verify, handoff code both sides, mark returned; 3 wrong answers on a second pair locked the form; no ids in shown reasons (none were produced in that run; stripping is unit-tested). Live test rows deleted.
+
 ## Remaining (see TASKS.md for done-when and tests)
 - 9 [OPUS] review pass
 - 10 [HAIKU] README, LinkedIn draft

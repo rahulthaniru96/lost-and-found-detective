@@ -12,10 +12,12 @@ match, ask a disambiguating question, or admit it isn't sure yet — instead of 
 2. **Report a found item** → describe something (e.g. "black umbrella, small tear near the handle"), submit.
 3. **Report a lost item** matching it loosely. The matcher returns a confidence band (see below) and, for a
    close pair, a disambiguating question instead of a silent pick.
-4. Answer the three Gemini-written ownership questions (generated from hidden details only the reporter gave —
-   never from words that would leak the answer). Three wrong attempts locks the match server-side, even on a
-   later-correct answer.
-5. On success, both sides see the handover code and contact info — never before that.
+4. Answer the three ownership questions. Gemini writes them from the finder's private detail; any question that
+   repeats a word of that detail is dropped and replaced by a generic one (`app/verify.py`). Three wrong attempts
+   lock the match server-side, and a later correct answer is still refused
+   (`tests/test_verify.py::test_three_failures_lock_the_match_and_the_fourth_costs_nothing`).
+5. On success, both sides see the handover code and contact info — never before that
+   (`tests/test_verify.py::test_full_flow_contact_locked_until_pass_and_nothing_secret_leaks`).
 
 ## How the detective knows what it doesn't know
 `app/supervisor.py` is plain, boundary-exact code (no LLM call) that turns a ranked candidate list into exactly
@@ -39,20 +41,22 @@ upgrades its own confidence silently (`app/supervisor.py::decide`).
 | Deterministic match score (embeddings + attributes + place + time) | `app/scoring.py`, `app/matching.py`, tested in `tests/test_scoring.py` |
 | Gemini re-rank, capped — can only demote or weakly promote, never invent a high score | `app/rerank.py`, `tests/test_rerank.py` |
 | Confidence bands + twin detection | `app/supervisor.py`, `tests/test_supervisor.py` |
-| Ownership verification: hidden-detail questions that provably don't leak the secret, 3-attempt lockout enforced server-side | `app/verify.py`, `tests/test_verify.py` |
-| Claim/handoff flow: wrong token, someone else's token and an unknown match id all return the same 404 (no match-id probing) | `app/claims.py` |
-| PII-flagged photos are never served publicly | `GET /api/items/{id}/image` returns 404 for flagged items, `app/main.py` |
+| Ownership verification: questions that repeat any word of the hidden detail are rejected, 3-attempt lockout enforced server-side | `app/verify.py`, `tests/test_verify.py` |
+| Claim/handoff flow: wrong token, someone else's token and an unknown match id all return the same 404 (no match-id probing) | `app/claims.py`, `tests/test_verify.py::test_wrong_missing_and_cross_party_tokens_are_rejected` |
+| PII-flagged photos are never served publicly | `GET /api/items/{id}/image` returns 404 for flagged items, `app/main.py`, `tests/test_static.py` |
 | Untrusted text (user input and Gemini output alike) stripped of control chars / angle brackets before storage or display | `app/sanitize.py` |
 | No inline scripts/handlers, all dynamic text via `textContent`, strict CSP header + meta tag | `static/`, `tests/test_static.py`, `app/main.py` |
-| Rate limiting on report-creation and deletion | `app/ratelimit.py` |
+| Per-IP rate limiting on every write endpoint, the matches call and verification (answers strictest, 3/min) | `app/ratelimit.py`, limits declared in `app/main.py` |
 | Self-hosted frontend libraries, no CDN (GSAP/ScrollTrigger, Lenis, fonts) — keeps the CSP real | `static/vendor/`, `static/fonts/`, licences in `static/vendor/THIRD_PARTY_LICENSES.txt` |
-| Accessible by default: skip link, `aria-live` status updates, full keyboard operability, `prefers-reduced-motion` turns off all decorative motion | `static/app.js`, `static/fx.js` |
+| Accessibility basics: skip link, labelled inputs, `aria-live` status and alert regions, native buttons and links for keyboard use, `prefers-reduced-motion` turns off all decorative motion | `static/app.js`, `static/fx.js` |
 
 ## Architecture
 FastAPI (Python) on Vercel serverless, Supabase Postgres for storage (RLS on, no client-side policies —
-service-role key stays server-side only). Frontend is hand-written HTML/CSS/JS, no framework. Gemini is the
-only external AI call: structured intake extraction, photo-based re-rank, and ownership-question generation
-and scoring.
+service-role key stays server-side only; see `docs/schema.md`). Frontend is hand-written HTML/CSS/JS, no
+framework. Gemini is the only external AI service: structured intake extraction (text and photo,
+`app/extract.py`), one text+photo embedding per item (`app/embeddings.py`), a text-only re-rank that never sees
+photos, private details or contacts (`app/rerank.py`), and ownership-question generation and scoring
+(`app/verify.py`).
 
 ## Tests
 `pytest` covers scoring, matching, the case supervisor, verification (including that no generated question
@@ -64,9 +68,9 @@ Copy `.env.example` to `.env`, fill in the values, then `pip install -r requirem
 `uvicorn app.main:app`, and `pytest`.
 
 ## Sample data notice
-All items currently in the app besides real test reports are **sample data**: fake items generated for
-demonstration. Names, places and contacts are invented. This is a demo, not a real recovery service, and it
-does not guarantee that any item is returned.
+Items marked **SAMPLE** are fake demo data (created by `app/seed.py`). The footer of every page says the same:
+this is a demo, not a real recovery service, and it cannot guarantee that anything is returned
+(`static/index.html`, asserted in `tests/test_static.py`).
 
 ## Measured, not claimed
 Reproduce with `python -m tests.eval_matching` (no network, no keys, deterministic). Fixture: `tests/eval_fixture.json`,
@@ -100,20 +104,20 @@ Each of these is a choice with a reason, not an oversight.
 
 **No accounts or login.** Ownership is proved by knowledge, not identity. Each report is tied to a manage
 token held in the reporter's browser (`manage_token_hash`, `app/claims.py`), and a wrong token, the other
-party's token and an unknown match id all return the same 404, so match ids cannot be probed. Requiring
-signup is the friction that stops people reporting in the first place: in an MTA Inspector General sting,
-20 of 24 items handed to transit staff were never logged, the process being described as too cumbersome.
-The tradeoff, stated plainly: clearing browser storage loses the ability to manage your own report.
+party's token and an unknown match id all return the same 404, so match ids cannot be probed. A signup step
+is friction at the moment someone is deciding whether to bother reporting at all. The tradeoff, stated plainly: clearing browser storage loses the ability to manage your own report.
 
-**No confidence percentage shown to the user.** The supervisor works in integer points and exposes a band —
-high, medium, twin alert, abstain — never a number (`app/supervisor.py`). A percentage implies a precision
+**No confidence percentage shown to the user.** The supervisor works in integer points and the UI shows only a
+band — high, medium, twin alert, abstain (`app/supervisor.py`, `static/app.js`). The points and their breakdown
+stay in the matches API response for transparency, but the page never renders them as a number. A percentage implies a precision
 these thresholds have not earned, and a model's opinion of its own confidence is not used as a signal at all.
 
 **Contact details are never shown before verification passes.** There is no "message the finder" path that
 bypasses the ownership check, because that path is the one a fisherman would use.
 
 **Free-text area instead of map coordinates.** The "where" field asks for an area or building, not a full
-address, and no geolocation is collected. Precise coordinates of where a person lost a wallet are exactly
+address, and the page never asks for the device's location (the API accepts optional coordinates, but the
+form does not send them). Precise coordinates of where a person lost a wallet are exactly
 what a public board should not hold.
 
 **Photos: 15 MB rejected client-side, resized to 1024 px, capped at 2 MB server-side.** Re-encoding strips
@@ -139,7 +143,8 @@ the guess.
 deliverability handling and a spam surface, and contact exchange already happens in-app once verification
 passes.
 
-**No CAPTCHA.** Abuse is bounded by per-IP rate limits on report creation and deletion (`app/ratelimit.py`).
+**No CAPTCHA.** Abuse is bounded by per-IP rate limits on every write endpoint and on verification
+(`app/ratelimit.py`, limits in `app/main.py`).
 CAPTCHAs add friction to a flow that already suffers from it, and they are a known accessibility problem.
 
 **No install-as-app (PWA).** A service worker's caching layer is a real risk against a strict CSP and a live
@@ -147,8 +152,7 @@ deployment, for a tool used in short bursts rather than daily.
 
 **Not built, and what we would build next, in order:** a blind photo re-check (extract attributes from the
 photo alone, compare field by field against the written report, surface contradictions); owner-discovery
-clues (names, roll numbers or asset tags visible on the item — how the single recovered item in the MTA
-sting was returned); then a retention-clock badge over the existing 30-day policy.
+clues (names, roll numbers or asset tags visible on the item); then a retention-clock badge over the existing 30-day policy.
 
 ## Limitations — what breaks first
 - The scoring constants in `app/scoring.py` and the confidence-band thresholds in `app/supervisor.py` are

@@ -12,6 +12,9 @@ PUBLIC_COLUMNS = (
     "lat,lng,event_time,is_sample,created_at"
 )
 
+EMBED_SOURCE_COLUMNS = "id,title,description,category,attributes,image_mime,image_b64"
+CANDIDATE_COLUMNS = "id,kind,event_time,lat,lng,embedding"
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
@@ -36,6 +39,32 @@ class Storage:
     def insert_item(self, row: dict[str, Any]) -> str:
         res = self._db.table("lf_items").insert(row).execute()
         return res.data[0]["id"]
+
+    def set_embedding(self, item_id: str, vector: list[float]) -> None:
+        self._db.table("lf_items").update({"embedding": vector}).eq("id", item_id).execute()
+
+    def list_unembedded(self, limit: int = 50) -> list[dict[str, Any]]:
+        res = (
+            self._db.table("lf_items")
+            .select(EMBED_SOURCE_COLUMNS)
+            .is_("embedding", "null")
+            .gt("expires_at", _now())
+            .limit(limit)
+            .execute()
+        )
+        return res.data
+
+    def list_candidates(self, kind: str) -> list[dict[str, Any]]:
+        res = (
+            self._db.table("lf_items")
+            .select(CANDIDATE_COLUMNS)
+            .eq("kind", kind)
+            .gt("expires_at", _now())
+            .not_.is_("embedding", "null")
+            .limit(200)
+            .execute()
+        )
+        return res.data
 
     def list_items(self) -> list[dict[str, Any]]:
         res = (

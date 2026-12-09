@@ -70,6 +70,7 @@ def build_row(
             "color": extraction.color,
             "brand": extraction.brand,
             "distinguishing": extraction.distinguishing,
+            "owner_clues": extraction.owner_clues,
             "contains_pii": extraction.contains_pii,
         }
     return {

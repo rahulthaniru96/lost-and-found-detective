@@ -60,6 +60,7 @@ Judging: an automated AI review of repo + live link (seven criteria: problem ali
 - README: live URL + "no login, click Run demo case" note; 2-minute evaluator tour; seven-row criteria -> file/test evidence table; Mermaid architecture + agent flow; "Google services used" and why; matching algorithm with weights and measured results; security/privacy (OWASP LLM mapping); accessibility statement; test commands; setup from `.env.example`; honest limitations.
 - Numbers from tested code, never the LLM (score above).
 - Measured matching: `tests/eval_matching.py` over the labelled seed fixture (3 true pairs + decoys) reports top-3 hit rate for text-only vs hybrid (text+image embedding); results quoted in README. Small and honest, not a claim of general accuracy.
+- Owner clues (user-approved addition, Task 4): vision attributes include `owner_clues` (names, roll/ID numbers, stickers, tags written on the item); stored in `attributes` jsonb, never in `PublicItem` (stops fishing). `contains_pii` and `owner_clues` live in `attributes`, no schema change.
 - PII-aware photos: Gemini vision attributes include `contains_pii` (ID card, card number, face, address); if true, the public image is withheld (placeholder shown) and the report is flagged.
 - Visible agent workflow: "case file" trace panel on the matches page (step, tool called, result summary), announced via `aria-live`.
 - Security extras: headers (CSP, frame-ancestors none, nosniff, Referrer-Policy, Permissions-Policy), request size caps, injection-resistance tests (Task 9).

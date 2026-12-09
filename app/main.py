@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from starlette.datastructures import UploadFile
 
 from app.config import get_settings
+from app.embeddings import backfill, embed_row
 from app.extract import extract_attributes
 from app.intake import MAX_IMAGE_BYTES, ImageError, build_row, new_token, process_image
 from app.models import ItemCreate, ItemCreated, PublicItem
@@ -34,6 +35,7 @@ def get_storage() -> Storage:
 async def lifespan(_: FastAPI):
     try:
         seed_if_empty(get_storage())
+        backfill(get_storage())
     except Exception as exc:  # noqa: BLE001 - app must still start; log the type only, never details
         log.warning("seed skipped: %s", type(exc).__name__)
     yield
@@ -74,6 +76,7 @@ def save_report(storage: Storage, form: ItemCreate, image_jpeg: bytes | None) ->
     extraction = extract_attributes(form.description, image_jpeg)
     token, token_hash = new_token()
     row = build_row(form, extraction, image_jpeg, token_hash, get_settings().retention_days)
+    row["embedding"] = embed_row(row)
     item_id = storage.insert_item(row)
     return ItemCreated(id=item_id, manage_token=token, extraction="done" if extraction else "pending")
 

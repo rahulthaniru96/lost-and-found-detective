@@ -27,6 +27,7 @@ GEMINI_OK = {
     "color": "black",
     "brand": "",
     "distinguishing": ["worn corners"],
+    "owner_clues": ["R. Kumar 21CS042"],
     "contains_pii": False,
 }
 
@@ -37,6 +38,7 @@ def setup(monkeypatch):
     app.dependency_overrides[get_storage] = lambda: fake
     create_limit.reset()
     monkeypatch.setattr(gemini, "generate_json", lambda *a, **k: json.dumps(GEMINI_OK))
+    monkeypatch.setattr(gemini, "embed", lambda parts: [0.1] * gemini.EMBED_DIM)
     yield fake
     app.dependency_overrides.clear()
 
@@ -59,8 +61,9 @@ def test_valid_report_stores_hash_only_and_never_leaks_hidden_details(setup):
     row = setup.rows[0]
     assert row["manage_token_hash"] == hash_token(body["manage_token"]) != body["manage_token"]
     assert row["category"] == "wallet" and body["extraction"] == "done"
+    assert len(row["embedding"]) == gemini.EMBED_DIM and row["attributes"]["owner_clues"]
     for r in (res, client.get("/api/items"), client.get(f"/api/items/{body['id']}")):
-        assert HIDDEN not in r.text and "finder@example.com" not in r.text
+        assert HIDDEN not in r.text and "finder@example.com" not in r.text and "21CS042" not in r.text
     assert body["manage_token"] not in client.get("/api/items").text
 
 

@@ -33,3 +33,21 @@ def generate_json(parts: list[dict[str, Any]], schema: dict[str, Any], system: s
     )
     res.raise_for_status()
     return res.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+
+EMBED_DIM = 768
+
+
+def embed(parts: list[dict[str, Any]]) -> list[float]:
+    """Return one embedding for text and/or image parts. Raises on any failure."""
+    s = get_settings()
+    res = _client.post(
+        f"/models/{s.embed_model}:embedContent",
+        headers={"x-goog-api-key": s.gemini_api_key},
+        json={"content": {"parts": parts}, "outputDimensionality": EMBED_DIM},
+    )
+    res.raise_for_status()
+    values = res.json()["embedding"]["values"]
+    if len(values) != EMBED_DIM:
+        raise ValueError("unexpected embedding size")
+    return [float(v) for v in values]

@@ -24,6 +24,12 @@ class PublicItem(BaseModel):
     is_sample: bool
     created_at: datetime
 
+    @field_validator("attributes", mode="after")
+    @classmethod
+    def _hide_owner_clues(cls, v: dict[str, Any]) -> dict[str, Any]:
+        """owner_clues could let a stranger fish for ownership, so they stay server-side."""
+        return {k: x for k, x in v.items() if k != "owner_clues"}
+
 
 _EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
